@@ -1,6 +1,6 @@
 {
  "name": "vctrvctr patcher",
- "version": "1.26",
+ "version": "1.28",
  "machines": {
   "looper": {
    "title": "BLOOP 45000",
@@ -24,6 +24,18 @@
   }
  },
  "changes": [
+  {
+   "date": "2026-12-25",
+   "component": "patcher",
+   "version": "1.28",
+   "text": "Coffee button only in step 4, not at the top"
+  },
+  {
+   "date": "2026-12-25",
+   "component": "patcher",
+   "version": "1.27",
+   "text": "Step 4: a short thank-you with the coffee button"
+  },
   {
    "date": "2026-12-25",
    "component": "patcher",
@@ -325,5 +337,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "abc98bc4161d4a98"
+ "code_hash": "96fc02614b2498ed"
 }

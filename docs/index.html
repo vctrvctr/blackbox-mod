@@ -61,8 +61,6 @@
   .info h3 { font-size: 1rem; margin: 16px 0 4px; color: var(--acc); }
   .info ul { margin: 4px 0; padding-left: 20px; }
   .info li { margin: 5px 0; }
-  #top { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; }
-  #top h1 { margin: 0; }
   #parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; margin: 8px 0 10px; }
   .card { display: grid; grid-template-columns: minmax(96px, 36%) minmax(0, 1fr); gap: 12px; align-content: start; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
   .card:has(input:checked) { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 8%, transparent); }
@@ -97,7 +95,7 @@
           <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>    <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b>  <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d6">.</b> <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b>       <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>   <b class="d5">:</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b>   <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d6">.</b> <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b>
            <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>      <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>  <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b>  <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>        <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>     <b class="d6">.</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>   <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b>  <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>
             <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>        <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>     <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>  <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>          <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>        <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>     <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>  <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b></pre>
-  <div id="top"><h1 id="title">vctrvctr patcher</h1><a class="bmc" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener"><img src="img/bmc-cup.png" alt="" width="20" height="29">Buy me a coffee</a></div>
+  <h1 id="title">vctrvctr patcher</h1>
   <p>Unofficial mod for the original 1010music Blackbox, firmware 3.1.9. The patched file is made in your browser; nothing is uploaded.</p>
   <p class="warn">Experimental, little tested on real units. Back up your SD card and keep your stock <code>BLACKBOX.bin</code>.</p>
   <details id="whatsnew" hidden><summary class="dim">What's new</summary><ul class="log" id="log"></ul></details>
@@ -191,8 +189,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</p></details>
     <h2><span class="num">3</span>Install</h2>
     <p class="dim" style="margin:0">Copy to the card root and update as usual (BACK + INFO at power-on). Keep your stock file to go back.</p>
   </div>
+  <div class="box">
+    <h2><span class="num">4</span>Buy me a coffee <span class="dim">(only if you like)</span></h2>
+    <p class="dim" style="margin:0 0 12px">This is a free hobby project, made in my spare time. If it brings something good to your Blackbox, a coffee would mean a lot. No pressure at all: enjoying it is plenty. Thank you.</p>
+    <a class="bmc" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener"><img src="img/bmc-cup.png" alt="" width="20" height="29">Buy me a coffee</a>
+  </div>
   <p class="fine">Not affiliated with or supported by 1010music; "1010music" and "Blackbox" are their trademarks. This page contains none of their firmware and only accepts your stock 3.1.9. Use at your own risk; it may affect your warranty. MIT-licensed, with third-party parts (<a href="https://github.com/vctrvctr/blackbox-mod/blob/main/THIRD_PARTY.md">notices</a>).</p>
-  <p style="text-align:center;margin:20px 0 4px"><a class="bmc" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener"><img src="img/bmc-cup.png" alt="" width="20" height="29">Buy me a coffee</a></p>
 </main>
 <dialog id="manual" aria-label="Manual">
   <div id="mhead"><h2 id="mtitle"></h2><button id="mclose" type="button">Close</button></div>

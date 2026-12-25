@@ -23,6 +23,7 @@
   #state { margin-top: 10px; font-size: .9rem; }
   .ok { color: var(--ok); } .err { color: var(--err); } .warn { color: var(--warn); }
   #status { margin-top: 10px; white-space: pre-wrap; }
+  a.bmc { display: inline-block; line-height: 0; } a.bmc img { width: auto; height: 48px; }
   a.btn { display: inline-block; margin-top: 10px; padding: 10px 16px; background: var(--acc); color: var(--bg); border-radius: 6px; text-decoration: none; font-weight: 600; }
   h1 small { font-size: .9rem; font-weight: 400; color: var(--dim); }
   .ver { display: inline-block; background: color-mix(in srgb, var(--acc) 22%, transparent); color: var(--acc); padding: 0 8px; border-radius: 999px; font-size: .85rem; font-weight: 700; vertical-align: 1px; }
@@ -91,6 +92,7 @@
   <p>Unofficial mod for the original 1010music Blackbox, firmware 3.1.9. Pick what you want, choose your stock <code>BLACKBOX.bin</code>; the file is made in your browser, nothing is uploaded.</p>
   <p class="warn">Experimental, little tested on real units. Back up your SD card first and keep your stock BLACKBOX.bin. By default your old projects sound as on stock; Justin Joe's features add a new pad filter and overdrive that you switch on in Tools (Pad Sound: Mod).</p>
 
+  <p style="margin:12px 0"><a class="bmc" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener"><img src="img/bmc-button.png" alt="Buy me a coffee" width="171" height="48"></a></p>
   <details id="whatsnew" hidden><summary class="dim">What's new</summary><ul class="log" id="log"></ul></details>
 
   <details class="box info" id="goodtoknow">
@@ -180,7 +182,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</p></details>
 
   <p class="fine">Copy to the card root and update as usual (BACK + INFO at power-on). Keep your stock file to go back.</p>
   <p class="fine">Not affiliated with or supported by 1010music; "1010music" and "Blackbox" are their trademarks. This page contains none of their firmware and only accepts your stock 3.1.9. Use at your own risk; it may affect your warranty. MIT-licensed, with third-party parts (<a href="https://github.com/vctrvctr/blackbox-mod/blob/main/THIRD_PARTY.md">notices</a>).</p>
-  <p style="text-align:center;margin:20px 0 4px"><a class="btn" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
+  <p style="text-align:center;margin:20px 0 4px"><a class="bmc" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener"><img src="img/bmc-button.png" alt="Buy me a coffee" width="171" height="48"></a></p>
 </main>
 <dialog id="manual" aria-label="Manual">
   <div id="mhead"><h2 id="mtitle"></h2><button id="mclose" type="button">Close</button></div>

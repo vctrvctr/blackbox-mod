@@ -37,4 +37,9 @@ PATCHES = [
     # the key events' second ring (audio task): PLAY / STOP / REC dropped while the page shows (solo.c looper_key_pop)
     hook(0x0804CCC8, 0x08043A2C, "looper_key_pop"),
     hook(0x0804CE30, 0x08043A2C, "looper_key_pop"),
+    # MIDI in for the machines (SMPLER's notes, ELIRA-8's MIDI learn): the render's three calls of the incoming-message poll (0x0804495e) go through src/lira_pad.c lira_midi_get, which looks at them first
+    hook(0x08044F2C, 0x080446DA, "lira_usb_rx"),    # the USB host MIDI receive callback's copy of the buffer into the stock slot ring: looked at first (counts, controller changes, notes)
+    hook(0x0804CB80, 0x0804495E, "lira_midi_get"),
+    hook(0x0804CC78, 0x0804495E, "lira_midi_get"),
+    hook(0x0804D0DE, 0x0804495E, "lira_midi_get"),
 ]

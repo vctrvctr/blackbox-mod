@@ -4,18 +4,18 @@
  "machines": {
   "looper": {
    "title": "BLOOP 45000",
-   "version": "1.6",
-   "code_hash": "25c8ce1b39d947c1"
+   "version": "1.7",
+   "code_hash": "5a15098e86df8c0b"
   },
   "samplr": {
    "title": "SMPLER",
-   "version": "1.4",
-   "code_hash": "88e37c6c63a3790c"
+   "version": "1.5",
+   "code_hash": "b45e1eb68b1c8495"
   },
   "drone": {
    "title": "ELIRA-8",
-   "version": "1.5",
-   "code_hash": "50e659b76a6761e9"
+   "version": "1.6",
+   "code_hash": "dcf011fcc34fac37"
   },
   "trig": {
    "title": "Trigger2MIDI",
@@ -28,13 +28,31 @@
    "date": "2026-12-25",
    "component": "patcher",
    "version": "1.26",
-   "text": "Page: compact machine cards, numbered steps, Buy me a coffee button in the page font, ELIRA-8 picture updated"
+   "text": "Page: compact machine cards, numbered steps, Buy me a coffee button, ELIRA-8 picture updated"
   },
   {
    "date": "2026-12-25",
    "component": "patcher",
    "version": "1.25",
-   "text": "Buy Me a Coffee: official button, also near the top of the page"
+   "text": "SMPLER plays from MIDI and has a harmonizer (HARM)"
+  },
+  {
+   "date": "2026-12-25",
+   "component": "drone",
+   "version": "1.6",
+   "text": "MIDI in is hooked by the shared part (no change in the ELIRA-8 itself)"
+  },
+  {
+   "date": "2026-12-25",
+   "component": "looper",
+   "version": "1.7",
+   "text": "Passes incoming MIDI to the machines (no change in the BLOOP 45000 itself)"
+  },
+  {
+   "date": "2026-12-25",
+   "component": "samplr",
+   "version": "1.5",
+   "text": "MIDI notes play every track and mode (SMPL sheet: MIDI, each track its own channel); new mode HARM: a harmonizer for the live input, up to four voices from on-screen keys or MIDI; LIVE is in the list with all 16 pads full"
   },
   {
    "date": "2026-12-25",
@@ -307,5 +325,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "25aa8e87a3b640ef"
+ "code_hash": "abc98bc4161d4a98"
 }

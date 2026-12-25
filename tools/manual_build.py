@@ -132,6 +132,12 @@ SAMPLR_LOOP = sm_strip("The sample plays as a loop between two markers. Grab a m
     it("RESET", "Puts the loop window back to the whole sample.", SLOT(3)),
     it("YP", "Finger height changes the pitch instead of the volume.", SLOT(4)),
 ]
+SAMPLR_HARM = sm_strip("A harmonizer for the live input: 25 keys, an octave down to an octave up. The key in the middle (cyan) is the input at its own pitch. Hold keys, up to four, or play them with MIDI notes: C3 is the input's own pitch. Slide a finger to change the key; how high you touch sets the volume. Every voice follows what you sing or play, so the intervals stay the same.",
+                       "ATK attack (top-left) and REL release (top-right) of the voices; the bottom-right knob is the volume.") + [
+    it("DRY", "Adds the input itself: OFF, 25, 50 or 100 %. Leave it off if you already hear the input.", SLOT(1)),
+    LATCH(2, "Tap keys one by one to build a chord of up to four; tap a key again to take it away."),
+    it("Window", "How much of the input is overlapped to shift it: 100 MS is the smoothest, 50 and 25 MS answer faster and sound rougher.", SLOT(3)),
+]
 SAMPLR_REC = [
     it("UNDO", "Takes the last gesture layer off.", (14, 390, 92, 56)),
     it("CLR", "Clears the whole take.", (108, 390, 80, 56)),
@@ -148,9 +154,10 @@ SAMPLR_FX = [
     it("R", "Release time of the volume envelope.", (522, 390, 100, 56)),
 ]
 SAMPLR_SMPL = [
-    it("Modes", "The five ways to play the sample. SLICE: cut into slices you play with your fingers. TAPE: scrub it like a tape. ARP: step through it as an arpeggiator. GRAIN: a granular cloud. LOOP: loop a section.", (228, 66, 396, 54)),
-    it("Sample picker", "< and > choose the previous or next sample; the name in the middle is the current one. The last entry, LIVE (in raspberry), is the audio input as a sample: the last 9 seconds, scrolling by on the waveform, and every mode plays it. A finger that stays still hears the input go by; a recorded gesture plays over new sound each time round. The input is only recorded while a track has LIVE selected. With LIVE chosen a FREEZE button appears at the right of this row: it stops taking the input, so what is on the screen stays and plays like any sample (tap again to go on).", (12, 390, 372, 56)),
-    it("HIGHQ", "The interpolation quality used when the sample is played at another pitch.", (386, 390, 110, 56)),
+    it("Modes", "The six ways to play. SLICE: cut into slices you play with your fingers. TAPE: scrub it like a tape. ARP: step through it as an arpeggiator. GRAIN: a granular cloud. LOOP: loop a section. HARM: a harmonizer for the live input (it picks LIVE by itself).", (228, 66, 396, 54)),
+    it("Sample picker", "< and > choose the previous or next sample; the name in the middle is the current one. The last entry, LIVE (in raspberry), is the audio input as a sample: the last 9 seconds, scrolling by on the waveform, and every mode plays it. A finger that stays still hears the input go by; a recorded gesture plays over new sound each time round. The input is only recorded while a track has LIVE selected. With LIVE chosen a FREEZE button appears at the right of this row: it stops taking the input, so what is on the screen stays and plays like any sample (tap again to go on).", (12, 390, 316, 56)),
+    it("HIGHQ", "The interpolation quality used when the sample is played at another pitch.", (334, 390, 78, 56)),
+    it("MIDI", "Play this track with MIDI notes. Tap once: it waits (MIDI ?) and takes the channel of the first note you play. Tap again: ALL channels, then OFF. Every track has its own channel and plays with the page closed too. SLICE: C2 is the first slice, and up from there. The other modes: C3 is the original pitch; TAPE, ARP and GRAIN start where you last touched the waveform. Velocity is the volume. Not saved yet, and gestures do not record it.", (414, 390, 106, 56)),
 ]
 
 D_TOP = it("Top bar", "Six switches. BTN: the eight hardware buttons work as the voice plates (off: they are the normal Blackbox buttons again). REC: the gesture recorder. STEP/FREE: an encoder click moves a note at a time, or in fine steps. X:IN / X:MIX / X:ALL: what the synth's external input listens to: the audio input, the Blackbox's own mix (without this synth), or both. TRI/SINE: the oscillator wave. LATCH/HOLD: a plate toggles, or only sounds while held.", (214, 34, 410, 26))
@@ -233,12 +240,13 @@ MANUAL = {
         {"id": "looper_fx", "tab": "FX", "title": "FX: filter, crunch, sends", "items": LOOPER_FX, "size": [640, 480]},
         {"id": "looper_fx2", "tab": "FX2", "title": "FX2: tape and loop tricks", "items": LOOPER_FX2, "size": [640, 480]},
         {"id": "looper_setup", "tab": "SETUP", "title": "SETUP: options", "items": LOOPER_SETUP, "size": [640, 480]}]},
-    "samplr": {"title": "SMPLER", "intro": "Open it with SONG, right after BLOOP 45000. It plays a sample from your pads, or the live input, with your fingers. The mode is picked on the SMPL sheet; the first five tabs show what each mode's PLAY sheet does.", "sheets": [
+    "samplr": {"title": "SMPLER", "intro": "Open it with SONG, right after BLOOP 45000. It plays a sample from your pads, or the live input, with your fingers. The mode is picked on the SMPL sheet; the first six tabs show what each mode's PLAY sheet does.", "sheets": [
         {"id": "samplr_play", "tab": "SLICE", "title": "SLICE: cut into slices, play them with your fingers", "items": SAMPLR_PLAY, "size": [640, 480]},
         {"id": "samplr_tape", "tab": "TAPE", "title": "TAPE: scrub it like a tape", "items": SAMPLR_TAPE, "size": [640, 480]},
         {"id": "samplr_arp", "tab": "ARP", "title": "ARP: step through the spots you touch", "items": SAMPLR_ARP, "size": [640, 480]},
         {"id": "samplr_grain", "tab": "GRAIN", "title": "GRAIN: a granular cloud", "items": SAMPLR_GRAIN, "size": [640, 480]},
         {"id": "samplr_loop", "tab": "LOOP", "title": "LOOP: loop a section", "items": SAMPLR_LOOP, "size": [640, 480]},
+        {"id": "samplr_harm", "tab": "HARM", "title": "HARM: a harmonizer for the live input", "items": SAMPLR_HARM, "size": [640, 480]},
         {"id": "samplr_rec", "tab": "REC", "title": "REC: the gesture take", "items": SAMPLR_REC, "size": [640, 480]},
         {"id": "samplr_fx", "tab": "FX", "title": "FX: filter, sends, envelope", "items": SAMPLR_FX, "size": [640, 480]},
         {"id": "samplr_smpl", "tab": "SMPL", "title": "SMPL: sample and mode", "items": SAMPLR_SMPL, "size": [640, 480]}]},

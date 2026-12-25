@@ -57,7 +57,13 @@ idle_save()
 draw(0); snap("samplr_play")
 for m_, name in ((1, "samplr_tape"), (2, "samplr_arp"), (3, "samplr_grain"), (4, "samplr_loop")):     # the PLAY sheet of each other mode
     e.call("samplr_set_mode", m_); draw(0); snap(name)
-e.call("samplr_set_mode", 0)
+e.call("samplr_set_mode", 5, count=50_000_000)                 # HARM, with a chord held (LATCH)
+e.call("samplr_cycle", 2)
+for st in (0, 4, 7):
+    e.call("samplr_touch", 0, 0, int((st + 12.5) * 1024 / 25), 0); block([0.0] * N); e.call("samplr_touch", 2, 0, 0, 0); block([0.0] * N)
+draw(0); snap("samplr_harm")
+e.call("samplr_cycle", 2)
+e.call("samplr_set_mode", 0, count=50_000_000)
 for sheet, name in ((1, "samplr_rec"), (2, "samplr_fx"), (3, "samplr_smpl")):
     e.uc.mem_write(PAGE + 18, struct.pack("<H", sheet)); draw(0); snap(name)
 '''

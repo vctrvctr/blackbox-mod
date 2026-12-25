@@ -9,7 +9,7 @@
     :root { --g1: #3d3d3d; --g2: #5a5a5a; --g3: #787878; --g4: #969696; --g5: #b3b3b3; --g6: #cecece; --bg: #f6f4ef; --panel: #fff; --line: #d6d2c8; --text: #1d1f23; --dim: #5d616b; --acc: #8a5a00; --ok: #1f7a33; --err: #b3261e; --warn: #8a5a00; }
   }
   body { font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px 16px; }
-  main { max-width: 640px; margin: 0 auto; }
+  main { max-width: 880px; margin: 0 auto; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; }
   h2 { font-size: 1rem; margin: 14px 0 4px; }
   h2:first-child { margin-top: 0; }
@@ -23,7 +23,7 @@
   #state { margin-top: 10px; font-size: .9rem; }
   .ok { color: var(--ok); } .err { color: var(--err); } .warn { color: var(--warn); }
   #status { margin-top: 10px; white-space: pre-wrap; }
-  a.bmc { display: inline-block; line-height: 0; } a.bmc img { width: auto; height: 48px; }
+  a.bmc { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; background: #fd0; color: #0d0c22; border-radius: 8px; text-decoration: none; font-weight: 700; } a.bmc img { display: block; width: 20px; height: 29px; }
   a.btn { display: inline-block; margin-top: 10px; padding: 10px 16px; background: var(--acc); color: var(--bg); border-radius: 6px; text-decoration: none; font-weight: 600; }
   h1 small { font-size: .9rem; font-weight: 400; color: var(--dim); }
   .ver { display: inline-block; background: color-mix(in srgb, var(--acc) 22%, transparent); color: var(--acc); padding: 0 8px; border-radius: 999px; font-size: .85rem; font-weight: 700; vertical-align: 1px; }
@@ -61,12 +61,21 @@
   .info h3 { font-size: 1rem; margin: 16px 0 4px; color: var(--acc); }
   .info ul { margin: 4px 0; padding-left: 20px; }
   .info li { margin: 5px 0; }
-  .desc { margin: 0 0 8px 28px; font-size: .9rem; color: var(--dim); }
-  .shot { display: block; width: 100%; max-width: 320px; height: auto; margin: 2px 0 10px 28px; border: 1px solid var(--line); border-radius: 4px; image-rendering: pixelated; }
+  #top { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; }
+  #top h1 { margin: 0; }
+  #parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; margin: 8px 0 10px; }
+  .card { display: grid; grid-template-columns: minmax(96px, 36%) minmax(0, 1fr); gap: 12px; align-content: start; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .card:has(input:checked) { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 8%, transparent); }
+  .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; image-rendering: pixelated; }
+  .shot.open { cursor: zoom-in; }
+  .card label.opt { padding: 0; }
+  .desc { margin: 4px 0 6px; font-size: .85rem; line-height: 1.45; color: var(--dim); }
+  .mbtn { margin: 0; }
+  h2 .num { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; background: var(--acc); color: var(--bg); font-size: .8rem; margin-right: 8px; }
   input[type=file] { width: 100%; margin: 8px 0 0; color: inherit; }
   code { font-size: .85rem; }
   main { container-type: inline-size; }
-  .ascii { font: 400 min(11px, calc(100cqw / 61))/1.05 ui-monospace, Menlo, Consolas, monospace; margin: 0 0 4px; overflow: hidden; white-space: pre; user-select: none; }
+  .ascii { font: 400 min(8px, calc(100cqw / 61))/1.05 ui-monospace, Menlo, Consolas, monospace; margin: 0 0 4px; overflow: hidden; white-space: pre; user-select: none; }
   .ascii b { font-weight: 400; }
   .ascii .d0 { color: var(--text); font-weight: 700; }
   .ascii .d1 { color: var(--g1); } .ascii .d2 { color: var(--g2); } .ascii .d3 { color: var(--g3); } .ascii .d4 { color: var(--g4); } .ascii .d5 { color: var(--g5); } .ascii .d6 { color: var(--g6); }
@@ -88,11 +97,9 @@
           <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>    <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b>  <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d6">.</b> <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b>       <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>   <b class="d5">:</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b>   <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d6">.</b> <b class="d4">*</b><b class="d4">*</b><b class="d4">*</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b>
            <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>      <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>  <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b>  <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>        <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>     <b class="d6">.</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>   <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d5">:</b>  <b class="d5">:</b><b class="d5">:</b><b class="d5">:</b><b class="d6">.</b><b class="d6">.</b>
             <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>        <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>     <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>  <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>          <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>        <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>     <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b><b class="d6">.</b>  <b class="d6">.</b><b class="d6">.</b><b class="d6">.</b></pre>
-  <h1 id="title">vctrvctr patcher</h1>
-  <p>Unofficial mod for the original 1010music Blackbox, firmware 3.1.9. Pick what you want, choose your stock <code>BLACKBOX.bin</code>; the file is made in your browser, nothing is uploaded.</p>
-  <p class="warn">Experimental, little tested on real units. Back up your SD card first and keep your stock BLACKBOX.bin. By default your old projects sound as on stock; Justin Joe's features add a new pad filter and overdrive that you switch on in Tools (Pad Sound: Mod).</p>
-
-  <p style="margin:12px 0"><a class="bmc" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener"><img src="img/bmc-button.png" alt="Buy me a coffee" width="171" height="48"></a></p>
+  <div id="top"><h1 id="title">vctrvctr patcher</h1><a class="bmc" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener"><img src="img/bmc-cup.png" alt="" width="20" height="29">Buy me a coffee</a></div>
+  <p>Unofficial mod for the original 1010music Blackbox, firmware 3.1.9. The patched file is made in your browser; nothing is uploaded.</p>
+  <p class="warn">Experimental, little tested on real units. Back up your SD card and keep your stock <code>BLACKBOX.bin</code>.</p>
   <details id="whatsnew" hidden><summary class="dim">What's new</summary><ul class="log" id="log"></ul></details>
 
   <details class="box info" id="goodtoknow">
@@ -127,7 +134,7 @@
   </details>
 
   <div class="box">
-    <h2>Parts</h2><div id="parts"></div>
+    <h2><span class="num">1</span>Pick what you want</h2><div id="parts"></div>
     <details id="mclnotice" hidden><summary class="dim">MCL licence notice</summary><p class="fine" style="white-space:pre-line">MCL is © Justin Mammarella, Yatao Li and Manuel Odendahl (fork: vctrvctr/MCL), used under this licence:\n\nCopyright 2020, Justin Mammarella &lt;jmamma@gmail.com>
                 Yatao Li &lt;yatao.li@live.com>
                 Manuel Odendahl &lt;wesen@ruinwesen.com>
@@ -161,14 +168,14 @@ PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</p></details>
-    <label class="opt"><input type="checkbox" id="coreall"><span><b>Also add Justin Joe's mod features</b> <span class="dim">Solo, slicer knobs, ducker, chords, note conditions, Fidelity modes and filter, saturation, compressor models, Room reverb, Munchi delay, streamed saving. Off keeps the stock sound; on changes how some stock presets sound.</span></span></label>
+    <label class="opt"><input type="checkbox" id="coreall"><span><b>Also add Justin Joe's mod features</b> <span class="dim">Solo, slicer knobs, ducker, chords, note conditions, Fidelity modes and filter, saturation, compressor models, Room reverb, Munchi delay, streamed saving. Off keeps the stock sound; on changes how some stock presets sound. Its new pad filter and overdrive are switched on in Tools (Pad Sound: Mod).</span></span></label>
     <h2>Add-ons</h2><div id="addons"></div>
     <h2>Diagnostics</h2><div id="diagnostics"></div>
     <div id="state"></div>
   </div>
 
   <div class="box">
-    <h2>Your stock file</h2>
+    <h2><span class="num">2</span>Choose your stock file, then download</h2>
     <p class="dim" style="margin:0">Get <b>blackbox 3.1.9</b> from <a href="https://1010music.com/downloads">1010music.com/downloads</a> and choose the <code>BLACKBOX.bin</code> inside.</p>
     <input id="f" type="file" accept=".bin">
     <div id="status"></div>
@@ -180,9 +187,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</p></details>
     </div>
   </div>
 
-  <p class="fine">Copy to the card root and update as usual (BACK + INFO at power-on). Keep your stock file to go back.</p>
+  <div class="box">
+    <h2><span class="num">3</span>Install</h2>
+    <p class="dim" style="margin:0">Copy to the card root and update as usual (BACK + INFO at power-on). Keep your stock file to go back.</p>
+  </div>
   <p class="fine">Not affiliated with or supported by 1010music; "1010music" and "Blackbox" are their trademarks. This page contains none of their firmware and only accepts your stock 3.1.9. Use at your own risk; it may affect your warranty. MIT-licensed, with third-party parts (<a href="https://github.com/vctrvctr/blackbox-mod/blob/main/THIRD_PARTY.md">notices</a>).</p>
-  <p style="text-align:center;margin:20px 0 4px"><a class="bmc" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener"><img src="img/bmc-button.png" alt="Buy me a coffee" width="171" height="48"></a></p>
+  <p style="text-align:center;margin:20px 0 4px"><a class="bmc" href="https://buymeacoffee.com/vctr" target="_blank" rel="noopener"><img src="img/bmc-cup.png" alt="" width="20" height="29">Buy me a coffee</a></p>
 </main>
 <dialog id="manual" aria-label="Manual">
   <div id="mhead"><h2 id="mtitle"></h2><button id="mclose" type="button">Close</button></div>
@@ -278,20 +288,22 @@ function box(parent, id) {
   const l = document.createElement("label");
   l.className = "opt";
   l.innerHTML = `<input type="checkbox" id="${id}"><span><b>${title}</b>${v} <span class="dim">${note}</span></span>`;
-  parent.appendChild(l);
   if (ORDER.includes(id)) {
-    const d = document.createElement("p");
-    d.className = "desc"; d.textContent = DESC[id].split(". ")[0].replace(/\.$/, "") + ".";
-    if (id === "mcl") d.innerHTML += ' <a href="https://github.com/vctrvctr/MCL">MCL on GitHub</a>';
-    parent.appendChild(d);
-    if (id !== "mcl") {
-      const mb = document.createElement("button"); mb.type = "button"; mb.className = "mbtn"; mb.textContent = "Info + manual";
-      mb.addEventListener("click", () => openManual(id)); parent.appendChild(mb);
-    }
+    const card = document.createElement("div"), body = document.createElement("div");
+    card.className = "card";
     const im = document.createElement("img");
     im.className = "shot"; im.src = "img/" + id + ".png"; im.loading = "lazy"; im.alt = title + " page";
-    parent.appendChild(im);
-  }
+    const d = document.createElement("p");
+    d.className = "desc"; d.textContent = DESC[id].split(/[.:] /)[0].replace(/\.$/, "") + ".";
+    body.append(l, d);
+    if (id === "mcl") d.innerHTML += ' <a href="https://github.com/vctrvctr/MCL">MCL on GitHub</a>';
+    else {
+      const mb = document.createElement("button"); mb.type = "button"; mb.className = "mbtn"; mb.textContent = "Info + manual";
+      mb.addEventListener("click", () => openManual(id)); body.appendChild(mb);
+      im.classList.add("open"); im.addEventListener("click", () => openManual(id));
+    }
+    card.append(im, body); parent.appendChild(card);
+  } else parent.appendChild(l);
   l.querySelector("input").addEventListener("change", refresh);
 }
 const ids = () => ({ parts: ID_ORDER.filter(p => $(p) && $(p).checked), addons: Object.keys(data.addons).filter(a => $(a).checked), core: $("coreall").checked ? undefined : [] });      // (undefined = all of them)

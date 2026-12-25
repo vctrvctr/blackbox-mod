@@ -1,6 +1,6 @@
 {
  "name": "vctrvctr patcher",
- "version": "1.25",
+ "version": "1.26",
  "machines": {
   "looper": {
    "title": "BLOOP 45000",
@@ -24,6 +24,12 @@
   }
  },
  "changes": [
+  {
+   "date": "2026-12-25",
+   "component": "patcher",
+   "version": "1.26",
+   "text": "Page: compact machine cards, numbered steps, Buy me a coffee button in the page font, ELIRA-8 picture updated"
+  },
   {
    "date": "2026-12-25",
    "component": "patcher",
@@ -301,5 +307,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "894f91d2a3b3a222"
+ "code_hash": "25aa8e87a3b640ef"
 }

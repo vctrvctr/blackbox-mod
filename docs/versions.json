@@ -1,6 +1,6 @@
 {
  "name": "vctrvctr patcher",
- "version": "1.24",
+ "version": "1.25",
  "machines": {
   "looper": {
    "title": "BLOOP 45000",
@@ -27,7 +27,7 @@
   {
    "date": "2026-12-25",
    "component": "patcher",
-   "version": "1.24",
+   "version": "1.25",
    "text": "SMPLER plays from MIDI and has a harmonizer (HARM)"
   },
   {
@@ -47,6 +47,12 @@
    "component": "samplr",
    "version": "1.5",
    "text": "MIDI notes play every track and mode (SMPL sheet: MIDI, each track its own channel); new mode HARM: a harmonizer for the live input, up to four voices from on-screen keys or MIDI; LIVE is in the list with all 16 pads full"
+  },
+  {
+   "date": "2026-12-25",
+   "component": "patcher",
+   "version": "1.24",
+   "text": "Buy me a coffee link at the bottom of the page"
   },
   {
    "date": "2026-12-09",
@@ -313,5 +319,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "360e2ab8ff2e872b"
+ "code_hash": "13175aa597f9008d"
 }

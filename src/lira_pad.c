@@ -1219,26 +1219,36 @@ void lira_usb_rx(void *mgr, const uint8_t *buf, uint32_t len, uint32_t z)
     stock_usb_rx(mgr, buf, len, z);
 }
 
+void samplr_midi(unsigned st, unsigned d1, unsigned d2);   /* src/samplr.c */
+
+static void midi_in(unsigned st, unsigned d1, unsigned d2)   /* a message for the machines that listen */
+{
+    lira_midi_msg(st, d1, d2);
+    samplr_midi(st, d1, d2);
+}
+
 int lira_midi_get(void *mgr, uint8_t *out, uint8_t *flag)
 {
     struct pool *q = pool();
     while (q && q->ml.rrd != q->ml.rwr) {                    /* what the USB callback left */
         uint8_t r0 = q->ml.rrd;
         q->ml.cusb++;
-        lira_midi_msg(q->ml.rq[r0][0], q->ml.rq[r0][1], q->ml.rq[r0][2]);
+        midi_in(q->ml.rq[r0][0], q->ml.rq[r0][1], q->ml.rq[r0][2]);
         q->ml.rrd = (uint8_t)((r0 + 1u) & 63u);
     }
     int r = stock_midi_get(mgr, out, flag);
     if (r && q) {
         if (*flag == 0) {                                    /* the jack's ring */
             q->ml.cjack++;
-            lira_midi_msg(out[0], out[1], out[2]);
+            midi_in(out[0], out[1], out[2]);
         } else {                                             /* the software queue (USB host, Trigger2MIDI's INT) or the stock's other rings: counted; acted on only while the USB callback has never been seen
                                                               (else the same message would be handled twice: once from the callback's ring, once here) */
             q->ml.cqueue++;
             if (q->ml.craw == 0)
-                lira_midi_msg(out[0], out[1], out[2]);
+                midi_in(out[0], out[1], out[2]);
         }
+    } else if (r) {                                          /* (no ELIRA-8 memory) */
+        midi_in(out[0], out[1], out[2]);
     }
     return r;
 }

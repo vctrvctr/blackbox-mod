@@ -11,7 +11,7 @@ An unofficial feature mod for the **original 1010music Blackbox** (not the Black
 
 **Machines** (pick any of them, alone or together):
 - **BLOOP 45000**: four-track live looper.
-- **SMPLER**: slicing / tape sampler page.
+- **SMPLER**: slicing / tape / arp / grain sampler page, with live input, MIDI notes and a harmonizer (HARM).
 - **Trigger2MIDI**: drum triggers from the audio input to MIDI.
 - **ELIRA-8**: an eight-voice drone synth (after the LIRA-8).
 - **MCL** (experimental): MegaCommand on the Blackbox, a sequencer and controller for the Elektron Machinedrum over the MIDI jack.

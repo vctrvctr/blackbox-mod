@@ -1335,7 +1335,8 @@ static void sm_mark(int wx, int wy, int wh, int x, int w, int col)
 }
 
 static const uint8_t pool_colour[8] = {0x0b, 0x1a, 0x20, 0x06, 0x0b, 0x1a, 0x20, 0x06};   /* each latched loop has its own colour: slice and playhead */
-static const char *const sm_mode_name[SM_MODES] = {"SLICE", "TAPE", "ARP", "GRAIN", "LOOP"};
+static const char *const sm_mode_name[SM_MODES] = {"SLICE", "TAPE", "ARP", "GRAIN", "LOOP", "HARM"};
+static const int16_t sm_mode_x[SM_MODES + 1] = {111, 150, 182, 208, 247, 279, 311};   /* the mode buttons (as wide as their names) */
 static const char *const sm_q_name[4] = {"Q OFF", "Q 1/4", "Q 1/8", "Q 1/16"};
 
 static void draw_sm_top(struct sm *s, const char *info)
@@ -1365,6 +1366,25 @@ static void draw_sm_top(struct sm *s, const char *info)
     }
     text(P->w / 2 + 20, 4, "SMPLER v" VER_SAMPLR, C_GREY, 1);        /* the machine and its version (docs/versions.json) */
     draw_load(P->w - 10);
+}
+
+/* HARM: 25 keys, an octave down to an octave up from the input's own pitch (the bright one in the middle); a key that sounds has its finger's colour (a MIDI note: white). */
+static void draw_harm(struct sm *s, int wx, int wy, int wh)
+{
+    for (int k = 0; k < 25; k++) {
+        int st = k - 12, pc = (st + 12) % 12, x = wx + 12 * k, on = -1;
+        int black = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
+        for (int f = 0; f < SM_NV; f++)
+            if (s->v[f].g_on && s->v[f].g_harm && s->v[f].g_st == st)
+                on = f;
+        box(x + 1, wy + 16, 10, wh - 32, on >= 0 ? sm_vcol(on) : black ? C_DARK : C_WAVE);
+        if (!pc) {                                                /* the octaves: how far from the input */
+            const char *l = st < 0 ? "-12" : st ? "+12" : "0";
+            text_c(st < 0 ? wx : st ? wx + SM_W - 24 : x - 6, wy + wh - 11, 24, st ? l : "0", st ? C_GREY : C_WHITE, 1);
+            if (!st)
+                box(x + 1, wy + wh - 14, 10, 2, C_CYAN);
+        }
+    }
 }
 
 static void draw_samplr(void)
@@ -1399,7 +1419,9 @@ static void draw_samplr(void)
         }
     } else {
         int half = wh / 2 - 2, sl_c = 0;
-        for (int c = 0; c < SM_COLS; c++) {
+        if (s->mode == SM_HARM)
+            draw_harm(s, wx, wy, wh);
+        for (int c = 0; c < SM_COLS && s->mode != SM_HARM; c++) {
             int hi = s->ov[1][c] * half / 127, lo = -s->ov[0][c] * half / 127;
             int32_t fpos = (s->len / SM_COLS) * c;
             while (s->mode == SM_SLICER && sl_c < s->nslice - 1 && fpos >= s->cut[sl_c + 1])
@@ -1441,8 +1463,7 @@ static void draw_samplr(void)
                 vline(wx + (sm_px(s, v->ipos) >= SM_W ? SM_W - 1 : sm_px(s, v->ipos) < 0 ? 0 : sm_px(s, v->ipos)), wy, wh, pool_colour[f - SM_LTBASE]);
         }
         for (int f = 0; f < SM_NV; f++) {                       /* the fingers, and the gesture layers' replayed fingers (SM_LBASE on) */
-            if (f == SM_VOICES)
-                f = SM_LBASE;
+            f = f == SM_VOICES ? SM_LTBASE : f == SM_LTBASE + SM_MV ? SM_LBASE : f;      /* (and what MIDI notes play) */
             struct smvoice *v = &s->v[f];
             int x = -1;
             if (s->mode == SM_GRAIN && v->g_on)
@@ -1478,7 +1499,8 @@ static void draw_samplr(void)
             text(wx + SM_W - 12 - 6 * n_tr, wy + 3, tr, C_GREY, 1);
             if (*bl)
                 text(wx + 4, wy + wh - 11, bl, C_GREY, 1);
-            text(wx + SM_W - 12 - 18, wy + wh - 11, br, C_GREY, 1);
+            if (s->mode != SM_HARM)
+                text(wx + SM_W - 12 - 18, wy + wh - 11, br, C_GREY, 1);
             (void)n_bl;
         }
         if (!s->ov_ok) {                                          /* a streamed sample still loading */
@@ -1512,7 +1534,7 @@ static void draw_samplr(void)
         int rec = s->g_rec >= 0, arm = s->g_armed != 0, run = s->g_run;
         if (SM_SHEET == SMS_SMPL) {
             for (int i = 0; i < SM_MODES; i++)
-                sm_button(111 + 40 * i, ty, 38, sm_mode_name[i], s->mode == i);
+                sm_button(sm_mode_x[i], ty, sm_mode_x[i + 1] - sm_mode_x[i] - 2, sm_mode_name[i], s->mode == i);
         } else {
             sm_button(113, ty, 28, "-12", 0);
             char b[8], *q = b;
@@ -1581,6 +1603,12 @@ static void draw_samplr(void)
             on[5] = s->g_sz != 0;
             lab[6] = dry_name[s->g_dry & 3];
             on[6] = s->g_dry != 0;
+        } else if (s->mode == SM_HARM) {
+            static const char *const wn_name[3] = {"100 MS", "50 MS", "25 MS"};
+            static const char *const hd_name[4] = {"DRY OFF", "DRY 25", "DRY 50", "DRY 100"};
+            lab[1] = hd_name[s->h_dry & 3];
+            on[1] = s->h_dry != 0;
+            lab[3] = wn_name[s->h_win % 3];
         }
         for (int i = 0; i < 7; i++)
             if (lab[i])
@@ -1639,8 +1667,8 @@ static void draw_samplr(void)
         }
     } else {                                                      /* SMPL: which sample, the interpolation (the modes are in the strip above) */
         static const char *const iq_name[3] = {"HIGHQ", "HIGHQ", "LOWP"};
-        sm_button(3, r1, 36, "<", 0);
-        frame(41, r1, 108, SM_BH, C_RAIL, 1);
+        sm_button(3, r1, 26, "<", 0);
+        frame(31, r1, 104, SM_BH, C_RAIL, 1);
         int nn = 0;
         while (nm[nn])
             nn++;
@@ -1648,11 +1676,18 @@ static void draw_samplr(void)
             nm[16] = '~';
             nm[17] = 0;
         }
-        text_c(41, r1 + (SM_BH - 8) / 2, 108, nm[0] ? nm : "-", s->id == SM_LIVE ? C_PINK : C_LIGHT, 1);      /* (LIVE in the raspberry of the selection) */
-        sm_button(151, r1, 36, ">", 0);
-        sm_button(189, r1, 56, iq_name[s->iq % 3], 0);
-        if (s->id == SM_LIVE)                                     /* LIVE: stop taking the input (what is on the screen stays, and plays like a sample) */
-            sm_button(247, r1, 62, samplr_live_frozen() > 0 ? "FROZEN" : "FREEZE", samplr_live_frozen() > 0);
+        text_c(31, r1 + (SM_BH - 8) / 2, 104, nm[0] ? nm : "-", s->id == SM_LIVE ? C_PINK : C_LIGHT, 1);      /* (LIVE in the raspberry of the selection) */
+        sm_button(137, r1, 26, ">", 0);
+        sm_button(165, r1, 38, iq_name[s->iq % 3], 0);
+        char mb[10], *mq = mb;                                    /* MIDI in: OFF, ? (waits for a note and takes its channel), the channel, ALL */
+        for (const char *z = s->mch == 0 ? "MIDI OFF" : s->mch == 17 ? "MIDI ALL" : s->mch == 18 ? "MIDI ?" : "MIDI "; *z;)
+            *mq++ = *z++;
+        if (s->mch >= 1 && s->mch <= 16)
+            mq = put_uint(mq, s->mch);
+        *mq = 0;
+        sm_button(205, r1, 52, mb, s->mch != 0);
+        if (s->id == SM_LIVE && s->mode != SM_HARM)               /* LIVE: stop taking the input (what is on the screen stays, and plays like a sample) */
+            sm_button(259, r1, 50, samplr_live_frozen() > 0 ? "FROZEN" : "FREEZE", samplr_live_frozen() > 0);
     }
 }
 
@@ -1708,8 +1743,11 @@ static int sm_touch(int kind, int id, int x, int d)
             samplr_track((x - 3) / 18);                           /* (the one that was shown goes on playing) */
             P->entered = 0;
         } else if (SM_SHEET == SMS_SMPL) {
-            if (x >= 111 && x < 311 && (x - 111) % 40 < 38) {
-                samplr_set_mode((x - 111) / 40);
+            if (x >= sm_mode_x[0] && x < sm_mode_x[SM_MODES]) {
+                int m = 0;
+                while (x >= sm_mode_x[m + 1])
+                    m++;
+                samplr_set_mode(m);
                 SM_SHEET = 0;                                     /* mode chosen: back to playing */
                 P->entered = 0;
             }
@@ -1768,6 +1806,10 @@ static int sm_touch(int kind, int id, int x, int d)
                     samplr_toggle_gate();
                 else if (i == 1 && m == SM_GRAIN)
                     samplr_cycle(5);
+                else if (i == 1 && m == SM_HARM)
+                    samplr_cycle(9);
+                else if (i == 3 && m == SM_HARM)
+                    samplr_cycle(8);
                 else if ((i == 5 || i == 6) && m == SM_ARP)
                     samplr_cycle(4);
                 else if (i == 2)
@@ -1775,7 +1817,7 @@ static int sm_touch(int kind, int id, int x, int d)
                 else if (i == 3)
                     samplr_cycle(m == SM_GRAIN ? 6 : m == SM_SLICER ? 4 : m == SM_ARP ? 1 : m == SM_LOOP ? 13 : -1);
                 else if (i == 4)
-                    samplr_cycle(m == SM_GRAIN ? 7 : m == SM_TAPE ? -1 : 3);
+                    samplr_cycle(m == SM_GRAIN ? 7 : m == SM_TAPE || m == SM_HARM ? -1 : 3);
                 else if (i == 5 && m == SM_GRAIN)
                     samplr_cycle(8);
                 else if (i == 5 && m == SM_SLICER)
@@ -1801,13 +1843,15 @@ static int sm_touch(int kind, int id, int x, int d)
                 }
             }
         } else {
-            if (x < 39)
+            if (x < 30)
                 samplr_select(-1);
-            else if (x >= 151 && x < 187)
+            else if (x >= 136 && x < 164)
                 samplr_select(1);
-            else if (x >= 189 && x < 245)
+            else if (x >= 164 && x < 204)
                 samplr_cycle(10);
-            else if (x >= 247 && x < 311 && s && s->id == SM_LIVE)
+            else if (x >= 204 && x < 258)
+                samplr_cycle(15);
+            else if (x >= 258 && x < 311 && s && s->id == SM_LIVE && s->mode != SM_HARM)
                 samplr_live_freeze();
         }
         P->sig = 0;

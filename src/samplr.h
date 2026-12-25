@@ -19,13 +19,17 @@
 #define SM_SPOTS  8              /* arpeggiator spots */
 #define SM_CUTS   64             /* slice points: up to 64 slices */
 #define SM_OWIN   2048           /* transient search windows */
-#define SM_PADS   16
+#define SM_PADS   17             /* the 16 pads and LIVE */
+#define SM_MV     4              /* MIDI notes at once: they play on the first voices of the SM_LATV group (nothing latches a slice loop any more; the sequence uses the last two) */
+#define SM_MIDI_C 48             /* the note that plays at the original pitch (C3) */
+#define SM_MIDI_S 36             /* the note of the first slice (C2) */
+#define SM_MOWN   0xfc           /* the owner of a voice that a MIDI note plays */
 #define SM_LIVE   0x300          /* the sample id of the LIVE source: the input as it comes, the last 5.9 s (looper.c claims its 36 pool entries) */
 #define SM_LIVE_LEN 450000       /* its length on the screen, frames (9.4 s): 150 columns of SM_LIVE_BIN; at most (SM_LIVE_NB - 1) * 8192 */
 #define SM_LIVE_BIN 3000
 #define SM_LIVE_NB  56           /* the buffer's blocks of 8192 frames (looper.c claims this many pool entries) */
 
-enum { SM_SLICER, SM_TAPE, SM_ARP, SM_GRAIN, SM_LOOP, SM_MODES };
+enum { SM_SLICER, SM_TAPE, SM_ARP, SM_GRAIN, SM_LOOP, SM_HARM, SM_MODES };   /* SM_HARM: the live input, pitch-shifted by the keys that are down */
 enum { SM_PAT_UP, SM_PAT_DOWN, SM_PAT_UPDN, SM_PAT_RND, SM_PAT_ORDER, SM_PATS };
 
 struct smspot {
@@ -62,7 +66,10 @@ struct smvoice {
     uint8_t gcnt, _g[2];                    /* grains sounding (kept by grain_spawn and grains(): nothing scans for them) */
     int32_t g_centre, g_size;
     float g_acc, g_warp, g_warp2, g_env;     /* g_warp: smooth random walk of the scan / pan (WARP spray); g_env: the cloud's own attack / release (it keeps spawning while it fades) */
-    uint8_t g_seq, _gs[3];                  /* step of the pitch pattern */
+    uint8_t g_seq;                          /* step of the pitch pattern */
+    uint8_t g_harm;                         /* not a cloud but a harmonizer voice (g_warp: how far the first read point is behind, frames; g_warp2: 0 shifted .. 1 unison; the rest as a cloud) */
+    int8_t g_st;                            /* the pitch of the MIDI note / the key, semitones */
+    uint8_t mnote;                          /* the MIDI note that holds this voice + 1 (0 none) */
     struct smgrain g[SM_GRAINS];
 };
 
@@ -134,7 +141,10 @@ struct sm {
     uint8_t dmoved[SM_NV];              /* the dragged point moved (else a tap on it deletes it) */
     int8_t trans;                           /* transpose, semitones -48..48 */
     uint8_t ypit;                           /* bit per mode: finger height = pitch */
-    uint8_t _t[2];
+    uint8_t mch;                            /* MIDI in: 0 off, 1..16 the channel, 17 any, 18 waiting for a note (its channel is taken) */
+    uint8_t mrr;                            /* the MIDI voice that is taken next when all are held */
+    uint8_t h_win, h_dry, h_sel, _h;        /* HARM: the window (0 100 ms, 1 50, 2 25), the input itself (0 off, 1 25 %, 2 50, 3 100), the sample to go back to + 1 */
+    int16_t mx, my;                         /* where the waveform was last touched: MIDI notes play TAPE, ARP and GRAIN from there */
     int32_t lp_a, lp_b;                     /* LOOP: the loop window, frames */
     int8_t fx_f;                            /* FX: filter -100..100 (0 off, left low pass, right high pass) */
     uint8_t fx_r, fx_sd, fx_sr;             /* resonance 0..100 (50 = flat), delay send, reverb send 0..100 */
@@ -231,7 +241,8 @@ void samplr_select(int delta);              /* previous / next loaded pad sample
 void samplr_set_mode(int m);
 void samplr_toggle_gate(void);
 void samplr_set_slices(int n);
-void samplr_cycle(int what);                /* 0 quantize / snap / sync-free, 1 arp pattern, 2 latch, 3 height = pitch, 4 find transients, 5 grain contour, 6 spray type, 7 pitch pattern, 8 grain size scale, 9 dry loop level, 10 interpolation, 11 reverse, 12 slicer sequence mode, 13 loop window back to the whole sample */
+void samplr_cycle(int what);                /* 0 quantize / snap / sync-free, 1 arp pattern, 2 latch, 3 height = pitch, 4 find transients, 5 grain contour, 6 spray type, 7 pitch pattern, 8 grain size scale, 9 dry loop level, 10 interpolation, 11 reverse, 12 slicer sequence mode, 13 loop window back to the whole sample, 15 MIDI in */
+void samplr_midi(unsigned st, unsigned d1, unsigned d2);   /* a message from the MIDI in (audio task, lira_pad.c) */
 void samplr_set_env(int which, int step);   /* 0 attack, 1 release: step 0..96 (the ENV sheet's sliders) */
 void samplr_trans(int what);                /* transpose: +-1, +-12, 0 = back to 0 */
 void samplr_knob(int knob, int counts);     /* knobs 0..3 per mode (0 = volume); recorded into a take */

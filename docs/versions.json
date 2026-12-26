@@ -1,6 +1,6 @@
 {
  "name": "vctrvctr patcher",
- "version": "1.29",
+ "version": "1.30",
  "machines": {
   "looper": {
    "title": "BLOOP 45000",
@@ -9,8 +9,8 @@
   },
   "samplr": {
    "title": "SMPLER",
-   "version": "1.5",
-   "code_hash": "b45e1eb68b1c8495"
+   "version": "1.6",
+   "code_hash": "0327b22ae2d1b087"
   },
   "drone": {
    "title": "ELIRA-8",
@@ -24,6 +24,18 @@
   }
  },
  "changes": [
+  {
+   "date": "2026-12-26",
+   "component": "patcher",
+   "version": "1.30",
+   "text": "SMPLER's harmonizer (HARM) works on samples too"
+  },
+  {
+   "date": "2026-12-26",
+   "component": "samplr",
+   "version": "1.6",
+   "text": "HARM also plays samples: chords at the sample's own speed, looping; it uses the source picked on the SMPL sheet (LIVE for the input), and LIVE can be frozen"
+  },
   {
    "date": "2026-12-26",
    "component": "patcher",
@@ -343,5 +355,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "f05896657de28405"
+ "code_hash": "ff865c04dc8898d3"
 }

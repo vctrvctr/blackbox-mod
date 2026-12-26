@@ -1368,7 +1368,7 @@ static void draw_sm_top(struct sm *s, const char *info)
     draw_load(P->w - 10);
 }
 
-/* HARM: 25 keys, an octave down to an octave up from the input's own pitch (the bright one in the middle); a key that sounds has its finger's colour (a MIDI note: white). */
+/* HARM: 25 keys, an octave down to an octave up from the source's own pitch (the bright one in the middle); a key that sounds has its finger's colour (a MIDI note: white). */
 static void draw_harm(struct sm *s, int wx, int wy, int wh)
 {
     for (int k = 0; k < 25; k++) {
@@ -1384,6 +1384,10 @@ static void draw_harm(struct sm *s, int wx, int wy, int wh)
             if (!st)
                 box(x + 1, wy + wh - 14, 10, 2, C_CYAN);
         }
+    }
+    if (s->h_run && s->len > 0) {                                 /* a sample: where its playhead is */
+        int x = (s->lp_a + s->h_pos) / (s->len / SM_W + 1);
+        box(wx + (x > SM_W - 3 ? SM_W - 3 : x), wy + wh - 3, 3, 3, C_WHITE);
     }
 }
 
@@ -1692,7 +1696,7 @@ static void draw_samplr(void)
             text_c(205, r1 + 5, 52, "MIDI", C_WHITE, 1);
             text_c(205, r1 + 15, 52, mb, C_WHITE, 1);
         }
-        if (s->id == SM_LIVE && s->mode != SM_HARM)               /* LIVE: stop taking the input (what is on the screen stays, and plays like a sample) */
+        if (s->id == SM_LIVE)                                     /* LIVE: stop taking the input (what is on the screen stays, and plays like a sample) */
             sm_button(259, r1, 50, samplr_live_frozen() > 0 ? "FROZEN" : "FREEZE", samplr_live_frozen() > 0);
     }
 }
@@ -1857,7 +1861,7 @@ static int sm_touch(int kind, int id, int x, int d)
                 samplr_cycle(10);
             else if (x >= 204 && x < 258)
                 samplr_cycle(15);
-            else if (x >= 258 && x < 311 && s && s->id == SM_LIVE && s->mode != SM_HARM)
+            else if (x >= 258 && x < 311 && s && s->id == SM_LIVE)
                 samplr_live_freeze();
         }
         P->sig = 0;

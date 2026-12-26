@@ -132,11 +132,11 @@ SAMPLR_LOOP = sm_strip("The sample plays as a loop between two markers. Grab a m
     it("RESET", "Puts the loop window back to the whole sample.", SLOT(3)),
     it("YP", "Finger height changes the pitch instead of the volume.", SLOT(4)),
 ]
-SAMPLR_HARM = sm_strip("A harmonizer for the live input: 25 keys, an octave down to an octave up. The key in the middle (cyan) is the input at its own pitch. Hold keys, up to four, or play them with MIDI notes: C3 is the input's own pitch. Slide a finger to change the key; how high you touch sets the volume. Every voice follows what you sing or play, so the intervals stay the same.",
+SAMPLR_HARM = sm_strip("A harmonizer for the live input or a sample (pick LIVE or a sample on the SMPL sheet): 25 keys, an octave down to an octave up. The key in the middle (cyan) is the original pitch. Hold keys, up to four, or play them with MIDI notes: C3 is the original pitch. A sample keeps its own speed at every pitch and loops (the window set in LOOP mode); keys held together stay together, and the first new press starts from the beginning. Slide a finger to change the key; how high you touch sets the volume. With LIVE every voice follows what you sing or play, so the intervals stay the same.",
                        "ATK attack (top-left) and REL release (top-right) of the voices; the bottom-right knob is the volume.") + [
-    it("DRY", "Adds the input itself: OFF, 25, 50 or 100 %. Leave it off if you already hear the input.", SLOT(1)),
+    it("DRY", "Adds the original sound: OFF, 25, 50 or 100 %. With LIVE, leave it off if you already hear the input.", SLOT(1)),
     LATCH(2, "Tap keys one by one to build a chord of up to four; tap a key again to take it away."),
-    it("Window", "How much of the input is overlapped to shift it: 100 MS is the smoothest, 50 and 25 MS answer faster and sound rougher.", SLOT(3)),
+    it("Window", "How much sound is overlapped to shift it: 100 MS is the smoothest, for voices and chords; 50 and 25 MS are tighter (drums) and rougher.", SLOT(3)),
 ]
 SAMPLR_REC = [
     it("UNDO", "Takes the last gesture layer off.", (14, 390, 92, 56)),
@@ -154,7 +154,7 @@ SAMPLR_FX = [
     it("R", "Release time of the volume envelope.", (522, 390, 100, 56)),
 ]
 SAMPLR_SMPL = [
-    it("Modes", "The six ways to play. SLICE: cut into slices you play with your fingers. TAPE: scrub it like a tape. ARP: step through it as an arpeggiator. GRAIN: a granular cloud. LOOP: loop a section. HARM: a harmonizer for the live input (it picks LIVE by itself).", (228, 66, 396, 54)),
+    it("Modes", "The six ways to play. SLICE: cut into slices you play with your fingers. TAPE: scrub it like a tape. ARP: step through it as an arpeggiator. GRAIN: a granular cloud. LOOP: loop a section. HARM: a harmonizer, for the live input or a sample.", (228, 66, 396, 54)),
     it("Sample picker", "< and > choose the previous or next sample; the name in the middle is the current one. The last entry, LIVE (in raspberry), is the audio input as a sample: the last 9 seconds, scrolling by on the waveform, and every mode plays it. A finger that stays still hears the input go by; a recorded gesture plays over new sound each time round. The input is only recorded while a track has LIVE selected. With LIVE chosen a FREEZE button appears at the right of this row: it stops taking the input, so what is on the screen stays and plays like any sample (tap again to go on).", (12, 390, 316, 56)),
     it("HIGHQ", "The interpolation quality used when the sample is played at another pitch.", (334, 390, 78, 56)),
     it("MIDI", "Play this track with MIDI notes. MIDI OFF: ignores MIDI. Tap once for MIDI CH: ? - it waits for a note and takes that note's channel (then it shows CH: 4, say). Tap again for MIDI CH: ALL - notes from any channel. Tap again for OFF. Every track has its own channel and plays with the page closed too. SLICE: C2 is the first slice, and up from there. The other modes: C3 is the original pitch; TAPE, ARP and GRAIN start where you last touched the waveform. Velocity is the volume. Not saved yet, and gestures do not record it.", (414, 390, 106, 56)),
@@ -246,7 +246,7 @@ MANUAL = {
         {"id": "samplr_arp", "tab": "ARP", "title": "ARP: step through the spots you touch", "items": SAMPLR_ARP, "size": [640, 480]},
         {"id": "samplr_grain", "tab": "GRAIN", "title": "GRAIN: a granular cloud", "items": SAMPLR_GRAIN, "size": [640, 480]},
         {"id": "samplr_loop", "tab": "LOOP", "title": "LOOP: loop a section", "items": SAMPLR_LOOP, "size": [640, 480]},
-        {"id": "samplr_harm", "tab": "HARM", "title": "HARM: a harmonizer for the live input", "items": SAMPLR_HARM, "size": [640, 480]},
+        {"id": "samplr_harm", "tab": "HARM", "title": "HARM: a harmonizer for the live input or a sample", "items": SAMPLR_HARM, "size": [640, 480]},
         {"id": "samplr_rec", "tab": "REC", "title": "REC: the gesture take", "items": SAMPLR_REC, "size": [640, 480]},
         {"id": "samplr_fx", "tab": "FX", "title": "FX: filter, sends, envelope", "items": SAMPLR_FX, "size": [640, 480]},
         {"id": "samplr_smpl", "tab": "SMPL", "title": "SMPL: sample and mode", "items": SAMPLR_SMPL, "size": [640, 480]}]},

@@ -398,7 +398,7 @@ void samplr_leave(void)
 void samplr_select(int delta)
 {
     struct sm *s = samplr();
-    if (!s || s->mode == SM_HARM)                                 /* (the harmonizer always works on the input) */
+    if (!s)
         return;
     scan(s);
     silence(s);
@@ -412,35 +412,13 @@ void samplr_set_mode(int m)
 {
     struct sm *s = samplr();
     if (s && m >= 0 && m < SM_MODES) {
-        int live = -1;
-        if (m == SM_HARM && s->mode != SM_HARM) {                 /* the harmonizer plays the input: LIVE is picked, and the sample comes back with the next mode */
-            scan(s);
-            for (int i = 0; i < s->npads; i++)
-                if (s->pad_id[i] == SM_LIVE)
-                    live = i;
-            if (live < 0)
-                return;
-        }
         samplr_leave();                                           /* held fingers let go */
         midi_off(s, -1);
         if ((s->latchm >> s->mode) & 1) {                         /* what the old mode's LATCH kept stops with it (no stuck latch under another mode's button) */
             s->latchm &= (uint8_t)~(1u << s->mode);
             unlatch(s, s->mode);
         }
-        int was = s->mode;
         s->mode = (uint8_t)m;
-        if (live >= 0) {
-            s->h_sel = (uint8_t)(is_live(s) ? 0 : s->sel + 1);
-            if (!is_live(s)) {
-                silence(s);
-                choose(s, live);
-            }
-            s->sc->lfrz = 0;
-        } else if (was == SM_HARM && m != SM_HARM && s->h_sel) {
-            silence(s);
-            choose(s, s->h_sel - 1 < s->npads ? s->h_sel - 1 : 0);
-            s->h_sel = 0;
-        }
     }
 }
 
@@ -1022,7 +1000,7 @@ void samplr_info(char *out)
         *p++ = ' ';
         p = cat(p, pat_name[s->pat % SM_PATS]);
     } else if (s->mode == SM_HARM) {
-        p = cat(p, "HARMONY");
+        p = cat(p, is_live(s) ? "HARM LIVE" : "HARM");
     } else {
         p = cat(p, "GRAIN ");
         if (s->gfree) {
@@ -1245,8 +1223,9 @@ static void harm_key(struct sm *s, int id, int own, int kind, int st, float gain
     v->g_st = (int8_t)st;
     if (kind == 0) {
         if (!v->g_harm || v->g_env <= 0.f) {                      /* (a voice that still sounds slides to the new pitch) */
+            ask(s, s->lp_a);
             static const float mid[3] = {2400.f, 1200.f, 600.f};  /* (the first point at its loudest, the other about to jump: it finds its place at once) */
-            v->g_warp = st ? mid[s->h_win % 3] + (st > 0 ? 2.f : -2.f) : 0.f;
+            v->g_warp = st ? mid[s->h_win % 3] + (st > 0 ? 2.f : -2.f) : is_live(s) && !s->sc->lfrz ? 0.f : mid[s->h_win % 3];
             v->g_centre = v->g_size = 0;
             v->g_warp2 = st ? 0.f : 1.f;
             v->g_prev = gain;
@@ -1430,7 +1409,7 @@ static void touch_m(struct sm *s, int mode, int own, int lat, int kind, int id, 
 }
 
 /* ---- MIDI in: a note plays the track whose channel it came on, page open or not, as a finger would: SLICE a slice from C2 up; TAPE, ARP and GRAIN the place last touched, LOOP
- * its window, HARM the input, at the note's pitch (C3 = as it is). The velocity is the level. LATCH and the slicer's SEQ do not count, gestures do not record it. */
+ * its window, HARM the input or the sample, at the note's pitch (C3 = as it is). The velocity is the level. LATCH and the slicer's SEQ do not count, gestures do not record it. */
 static void midi_off(struct sm *s, int note)                      /* note -1: all of them */
 {
     for (int f = SM_LTBASE; f < SM_LTBASE + SM_MV; f++) {
@@ -2858,28 +2837,116 @@ static inline float contour(int c, float t)
     }
 }
 
-/* cnt values of the input into o, from buffer frame q on, each the mean of step frames (left + right). */
-static void __attribute__((noinline, optimize("O2"))) harm_read(struct smscr *sc, int32_t q, int cnt, int step, float *o)
+/* What a harmonizer voice plays: the input as it comes (b = 0; head: so far behind the newest frame that the read points never pass it), or the loop window a..b of a sample
+ * (or of LIVE, frozen), with the playhead at head + hf. All the voices share the playhead: keys that are down together stay together. */
+struct hsrc {
+    int32_t head, a, b;
+    float hf, ratio;
+    int pass;                                                     /* 0: the first time round, there is nothing before a */
+};
+
+static const float hwin[3] = {4800.f, 2400.f, 1200.f};
+
+static int harm_src(struct sm *s, struct hsrc *h, int n)
 {
-    int32_t a = sc->lbase + q;                                    /* (never before frame 0: harm() waits until enough has come in) */
-    a = a < 0 ? 0 : a;
+    struct smscr *sc = s->sc;
+    h->a = h->b = 0;
+    h->hf = 0.f;
+    h->ratio = 1.f;
+    h->pass = 1;
+    if (is_live(s) && !sc->lfrz) {
+        h->head = (int32_t)sc->lA - n - sc->lbase - 8 - (int32_t)(hwin[s->h_win % 3] * .5f);      /* (8: what the interpolator looks ahead) */
+        return sc->lon && sc->lA >= 8192u;
+    }
+    if (!s->h_run)
+        return 0;
+    int32_t o = is_live(s) ? sc->lrem : 0;
+    h->a = s->lp_a + o;
+    h->b = s->lp_b + o;
+    if (h->b - h->a < 1024)                                       /* (a shorter loop would be cut into too many pieces) */
+        h->b = h->a + 1024;
+    if (s->h_pos >= h->b - h->a || s->h_pos < 0)                  /* (the window was moved) */
+        s->h_pos = 0;
+    h->head = h->a + s->h_pos;
+    h->hf = s->h_frac;
+    h->ratio = s->ratio;
+    h->pass = s->h_pass;
+    return 1;
+}
+
+/* The piece from frame ip + fr on at rr frames a frame, m of them at most: ip is brought into the loop, and the piece ends where the loop does. 0: silence (before the start). */
+static int harm_clip(const struct hsrc *h, int32_t *ip, float fr, float rr, int *m)
+{
+    if (!h->b)
+        return 1;
+    int32_t p = *ip, L = h->b - h->a;
+    while (p >= h->b)
+        p -= L;
+    if (p < h->a && !h->pass) {
+        float k = ((float)(h->a - p) - fr) / rr;
+        *m = k < (float)(*m - 1) ? (int)k + 1 : *m;
+        return 0;
+    }
+    while (p < h->a)
+        p += L;
+    float k = ((float)(h->b - p) - fr) / rr;
+    *m = k < (float)(*m - 1) ? (int)k + 1 : *m;
+    *ip = p;
+    return 1;
+}
+
+/* ... and it fades over 48 frames at the loop's ends (no click where it comes round). */
+static void harm_edge(struct smscr *sc, const struct hsrc *h, int32_t ip, float fr, float rr, int m)
+{
+    float x = (float)(ip - h->a) + fr, y = (float)(h->b - ip) - fr;
+    if (!h->b || (x >= 48.f && y - rr * (float)m >= 48.f))
+        return;
+    for (int i = 0; i < m; i++, x += rr, y -= rr) {
+        float g = (x < y ? x : y) * (1.f / 48.f);
+        g = g < 0.f ? 0.f : g > 1.f ? 1.f : g;
+        sc->il[i] *= g;
+        sc->ir[i] *= g;
+    }
+}
+
+/* cnt values of the source into o, from frame q on, each the mean of step frames (left + right). */
+static void __attribute__((noinline, optimize("O2"))) harm_read(struct sm *s, const struct hsrc *h, int32_t q, int cnt, int step, float *o)
+{
     const float *L = 0, *R = 0;
-    int cur = -1;
+    int cur = -1, valid = 0;
+    int32_t a = q;
     for (int i = 0; i < cnt; i++) {
         float x = 0.f;
-        if (a >> 13 != cur || (a + step - 1) >> 13 != cur) {      /* (at the ring's block borders) */
-            for (int k = 0; k < step; k++, a++) {
-                cur = a >> 13;
-                L = looper_live_buf(cur % SM_LIVE_NB, 0);
-                R = looper_live_buf(cur % SM_LIVE_NB, 1);
-                x += L && R ? L[a & 8191] + R[a & 8191] : 0.f;
-            }
-            cur = L && R ? cur : -1;
-        } else {
+        if (h->b)
+            while (a >= h->b)
+                a -= h->b - h->a;
+        int32_t e = a + step - 1;
+        if (cur >= 0 && a >> 13 == cur && e >> 13 == cur && (e & 8191) < valid && (!h->b || (a >= h->a && e < h->b))) {
             const float *l = L + (a & 8191), *r = R + (a & 8191);
             for (int k = 0; k < step; k++)
                 x += l[k] + r[k];
             a += step;
+        } else {                                                  /* (at a block's or the loop's end) */
+            for (int k = 0; k < step; k++, a++) {
+                int32_t p = a;
+                if (h->b && p >= h->b)
+                    p -= h->b - h->a;
+                if (h->b && p < h->a && h->pass)
+                    p += h->b - h->a;
+                if (p < 0 || (h->b && p < h->a))
+                    continue;
+                if (p >> 13 != cur) {
+                    uint8_t *ent = block_entry(s, p >> 13);
+                    cur = ent ? p >> 13 : -1;
+                    if (!ent)
+                        continue;
+                    L = (const float *)*(uint32_t *)(ent + 4);
+                    R = s->mono ? L : (const float *)*(uint32_t *)(ent + 8);
+                    valid = (int)*(uint32_t *)(ent + 0x14);
+                }
+                if ((p & 8191) < valid)
+                    x += L[p & 8191] + R[p & 8191];
+            }
         }
         o[i] = x;
     }
@@ -2910,39 +2977,40 @@ static int __attribute__((noinline, optimize("O2"))) harm_best(const float *ref,
 /* A read point jumps to frame qb while the other one is at qa: how much further back (0..span frames) it lands so that the two are in step there (else they cancel each
  * other while they cross over). Coarse in steps of eight frames, then to the frame. */
 #define HARM_K 768
-static int __attribute__((noinline)) harm_align(struct smscr *sc, int32_t qa, int32_t qb, int span)
+static int __attribute__((noinline)) harm_align(struct sm *s, const struct hsrc *h, int32_t qa, int32_t qb, int span)
 {
-    float *ref = sc->xl, *x = sc->xr;
+    float *ref = s->sc->xl, *x = s->sc->xr;
     int n = span / 8;
-    harm_read(sc, qa - HARM_K, HARM_K / 8, 8, ref);
-    harm_read(sc, qb - 8 * n - HARM_K, HARM_K / 8 + n + 1, 8, x);
+    harm_read(s, h, qa - HARM_K, HARM_K / 8, 8, ref);
+    harm_read(s, h, qb - 8 * n - HARM_K, HARM_K / 8 + n + 1, 8, x);
     int b = harm_best(ref, x, HARM_K / 8, n);
     if (b < 0)
         return 0;
     int off = 8 * (n - b);
-    harm_read(sc, qa - 192, 192, 1, ref);
-    harm_read(sc, qb - off - 6 - 192, 192 + 13, 1, x);
+    harm_read(s, h, qa - 192, 192, 1, ref);
+    harm_read(s, h, qb - off - 6 - 192, 192 + 13, 1, x);
     b = harm_best(ref, x, 192, 12);
     off += b < 0 ? 0 : 6 - b;
     return off < 0 ? 0 : off;
 }
 
-/* A harmonizer voice: two read points run through the last W frames of the input at the key's speed, half a window apart. Each fades to nothing where it jumps back (or
+/* A harmonizer voice: two read points run through a window of W frames at the key's speed, half a window apart: the last W frames of the input, or those around
+ * the sample's playhead. Each fades to nothing where it jumps back (or
  * ahead) by a window, while the other is at its loudest; the two levels always add up to 1. At the input's own pitch one point plays with no delay (g_warp2 -> 1). */
 static void __attribute__((noinline, optimize("O2"))) harm(struct sm *s, struct smvoice *v, float *bl, float *br, int n, float e0, float e1)
 {
-    static const float win[3] = {4800.f, 2400.f, 1200.f};
     struct smscr *sc = s->sc;
-    if (!is_live(s) || !sc->lon || sc->lfrz || sc->lA < 8192u)
+    struct hsrc h;
+    if (!harm_src(s, &h, n))
         return;
     int st = v->g_st + s->trans;
     st = st < -24 ? -24 : st > 24 ? 24 : st;
-    float W = win[s->h_win % 3], iW = 1.f / W, r = pitch_ratio(st), dd = 1.f - r, u0 = v->g_warp2, u1 = u0 + (st ? -1.f : 1.f) * (float)n * (1.f / 960.f);
+    float W = hwin[s->h_win % 3], iW = 1.f / W, r = pitch_ratio(st), rr = r * h.ratio, dd = 1.f - r, u0 = v->g_warp2, u1 = u0 + (st ? -1.f : 1.f) * (float)n * (1.f / 960.f);
     u1 = u1 < 0.f ? 0.f : u1 > 1.f ? 1.f : u1;
     float g1 = v->gain * s->vol * .7f, g0 = v->g_prev * s->vol * .7f, inv = 1.f / (float)n, gd = (g1 - g0) * inv, ed = (e1 - e0) * inv, ud = (u1 - u0) * inv;
-    int32_t q0 = (int32_t)sc->lA - n - sc->lbase - 8;             /* this block's first input frame (8 behind: what the interpolator looks ahead) */
     int32_t offs[2] = {v->g_centre, v->g_size};                   /* (a cloud's place and size: here how much further back each point is, see harm_align) */
     int span = s->h_win % 3 == 2 ? 300 : s->h_win % 3 ? 600 : 800;
+    int fwd = h.b ? span / 2 : 0;                                 /* (a sample can be read ahead as well: the place is looked for on both sides) */
     while (v->g_warp >= W)
         v->g_warp -= W;
     float next = v->g_warp;
@@ -2955,9 +3023,17 @@ static void __attribute__((noinline, optimize("O2"))) harm(struct sm *s, struct 
             int m = n - i;
             float left = dd > 0.f ? (W - d) / dd : dd < 0.f ? d / -dd : 1e6f;   /* frames until this point jumps */
             m = left < (float)(m - 1) ? (int)left + 1 : m;
-            int di = fl(d) + offs[tap];
-            float df = d - (float)fl(d);
-            int ok = df > 0.f ? sample_block(s, q0 + i - di - 1, 1.f - df, r, m) : sample_block(s, q0 + i - di, 0.f, r, m);
+            float x = h.hf + (.5f * W - d + (float)i) * h.ratio;
+            int32_t ip = h.head + fl(x) - offs[tap];
+            float fr = x - (float)fl(x);
+            int ok = harm_clip(&h, &ip, fr, rr, &m);
+            if (ok) {
+                ok = sample_block(s, ip, fr, rr, m);
+                if (ok)
+                    harm_edge(sc, &h, ip, fr, rr, m);
+                else
+                    s->h_run |= 2;                                /* (a block is still loading: the playhead waits) */
+            }
             const float *il = sc->il, *ir = sc->ir;
             for (int k = 0; k < m; k++) {
                 float t = 2.f * d * iW, fk = (float)(i + k);
@@ -2976,7 +3052,7 @@ static void __attribute__((noinline, optimize("O2"))) harm(struct sm *s, struct 
             if (d >= W || d < 0.f) {
                 d = d < 0.f ? d + W : d - W;
                 float o = d < .5f * W ? d + .5f * W : d - .5f * W;
-                offs[tap] = sc->shed >= 2 ? 0 : harm_align(sc, q0 + i - offs[!tap] - fl(o), q0 + i - fl(d), span);
+                offs[tap] = sc->shed >= 2 ? 0 : harm_align(s, &h, h.head + fl((.5f * W - o + (float)i) * h.ratio) - offs[!tap], h.head + fl((.5f * W - d + (float)i) * h.ratio) + fwd, span) - fwd;
             }
         }
         if (!tap)
@@ -2987,6 +3063,47 @@ static void __attribute__((noinline, optimize("O2"))) harm(struct sm *s, struct 
     v->g_warp = next;
     v->g_warp2 = u1;
     v->g_prev = v->gain;
+}
+
+/* HARM on a sample, after the voices: the sample itself (DRY), then the playhead moves on. */
+static void __attribute__((noinline)) harm_step(struct sm *s, float *bl, float *br, int n)
+{
+    struct hsrc h;
+    if (!s->h_run || (is_live(s) && !s->sc->lfrz) || !harm_src(s, &h, n))
+        return;
+    static const float lv[4] = {0.f, .25f, .5f, 1.f};
+    float g = lv[s->h_dry & 3] * s->vol * .9f;
+    for (int i = 0; i < n && s->h_dry && s->mode == SM_HARM;) {
+        float x = h.hf + (float)i * h.ratio, fr = x - (float)fl(x);
+        int32_t ip = h.head + fl(x);
+        int m = n - i;
+        if (harm_clip(&h, &ip, fr, h.ratio, &m) && sample_block(s, ip, fr, h.ratio, m)) {
+            harm_edge(s->sc, &h, ip, fr, h.ratio, m);
+            for (int k = 0; k < m; k++) {
+                bl[i + k] += s->sc->il[k] * g;
+                br[i + k] += s->sc->ir[k] * g;
+            }
+        }
+        i += m;
+    }
+    if (s->h_run & 2) {
+        s->h_run = 1;
+        return;
+    }
+    float np = s->h_frac + (float)n * h.ratio;
+    int32_t k = fl(np), L = h.b - h.a;
+    s->h_frac = np - (float)k;
+    s->h_pos += k;
+    while (s->h_pos >= L) {
+        s->h_pos -= L;
+        s->h_pass = 1;
+    }
+    int32_t nx = s->h_pos + 8192;                                 /* the block after this one is asked for in time */
+    nx = h.a + (nx >= L ? s->h_pos + 8192 - L < L ? nx - L : 0 : nx);
+    if (!is_live(s) && s->tick - s->pf_t > 24 && !block_entry(s, nx >> 13)) {
+        s->pf_t = s->tick;
+        ask(s, nx);
+    }
 }
 
 static void grains(struct sm *s, struct smvoice *v, float *bl, float *br, int n)
@@ -3149,6 +3266,7 @@ static int run_voices(struct sm *s, float *bl, float *br, int n)
     any |= (s->dry_env > 0.f) | s->sq_on | dry;
     if (!any) {
         s->n_voices = s->n_grains = 0;
+        s->h_run = 0;
         return 0;
     }
     int32_t len, hz;
@@ -3178,6 +3296,17 @@ static int run_voices(struct sm *s, float *bl, float *br, int n)
             arp_step(s, off);
     }
     seq_run(s, n);
+    int hv = 0;                                                   /* HARM on a sample: the playhead starts with the first key and stops when nothing sounds */
+    for (int f = 0; f < SM_NV; f++)
+        hv |= s->v[f].g_harm && (s->v[f].g_on || s->v[f].g_env > 0.f);
+    if (!hv) {
+        s->h_run = 0;
+    } else if (!s->h_run) {
+        s->h_run = 1;
+        s->h_pass = 0;
+        s->h_pos = 0;
+        s->h_frac = 0.f;
+    }
     int nv = 0, ng = 0;
     for (int f = 0; f < SM_NV; f++) {
         uint32_t c0 = DWT_CYCCNT;
@@ -3190,6 +3319,7 @@ static int run_voices(struct sm *s, float *bl, float *br, int n)
         ng += s->v[f].gcnt;
     }
     dry_run(s, bl, br, n);
+    harm_step(s, bl, br, n);
     const float *xl = 0, *xr = 0;
     if (dry && looper_input(&xl, &xr, n)) {
         static const float lv[4] = {0.f, .25f, .5f, 1.f};
@@ -3630,6 +3760,8 @@ uint32_t samplr_sig(void)
     h = h * 31u + ((uint32_t)s->mode | (uint32_t)s->mch << 3 | (uint32_t)s->h_win << 8 | (uint32_t)s->h_dry << 10);
     for (int f = 0; f < SM_NV && s->mode == SM_HARM; f++)
         h = h * 31u + (s->v[f].g_on ? 100u + (uint32_t)s->v[f].g_st : 0u);
+    if (s->mode == SM_HARM && s->h_run)
+        h = h * 31u + (uint32_t)(s->h_pos / (s->len / 150 + 1)) + 1u;
     if (is_live(s) && s->mode != SM_HARM)                         /* LIVE: the waveform moves on every bin */
         h = h * 31u + s->sc->lA / (uint32_t)SM_LIVE_BIN + (uint32_t)s->sc->lfrz * 977u;
     for (int q = 0; q < SM_TRACKS; q++)                           /* the track dots */

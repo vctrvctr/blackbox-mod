@@ -29,7 +29,7 @@
 #define SM_LIVE_BIN 3000
 #define SM_LIVE_NB  56           /* the buffer's blocks of 8192 frames (looper.c claims this many pool entries) */
 
-enum { SM_SLICER, SM_TAPE, SM_ARP, SM_GRAIN, SM_LOOP, SM_HARM, SM_MODES };   /* SM_HARM: the live input, pitch-shifted by the keys that are down */
+enum { SM_SLICER, SM_TAPE, SM_ARP, SM_GRAIN, SM_LOOP, SM_HARM, SM_MODES };   /* SM_HARM: the live input or the sample, pitch-shifted by the keys that are down */
 enum { SM_PAT_UP, SM_PAT_DOWN, SM_PAT_UPDN, SM_PAT_RND, SM_PAT_ORDER, SM_PATS };
 
 struct smspot {
@@ -143,7 +143,10 @@ struct sm {
     uint8_t ypit;                           /* bit per mode: finger height = pitch */
     uint8_t mch;                            /* MIDI in: 0 off, 1..16 the channel, 17 any, 18 waiting for a note (its channel is taken) */
     uint8_t mrr;                            /* the MIDI voice that is taken next when all are held */
-    uint8_t h_win, h_dry, h_sel, _h;        /* HARM: the window (0 100 ms, 1 50, 2 25), the input itself (0 off, 1 25 %, 2 50, 3 100), the sample to go back to + 1 */
+    uint8_t h_win, h_dry;                   /* HARM: the window (0 100 ms, 1 50, 2 25), the source itself (0 off, 1 25 %, 2 50, 3 100) */
+    uint8_t h_run, h_pass;                  /* HARM on a sample: its playhead runs (while a key sounds); it has come round the loop */
+    int32_t h_pos;                          /* ... where, frames from the loop window's start */
+    float h_frac;
     int16_t mx, my;                         /* where the waveform was last touched: MIDI notes play TAPE, ARP and GRAIN from there */
     int32_t lp_a, lp_b;                     /* LOOP: the loop window, frames */
     int8_t fx_f;                            /* FX: filter -100..100 (0 off, left low pass, right high pass) */

@@ -5,7 +5,7 @@ import math
 # (tools/combo.py finds the image through open("test_looper_v4.py"), which test_samplr_live.py runs)
 
 exec(open("test_samplr_live.py").read().split("# ---- the ring: what came in")[0])
-MO = struct_offsets(["mch", "h_dry", "h_win", "h_sel", "mx", "drag", "v"])
+MO = struct_offsets(["mch", "h_dry", "h_win", "mx", "drag", "v"])
 VO = voice_offsets(["g_on", "g_st", "held", "on", "mnote", "env", "g_env", "g_harm", "slice", "ipos"])
 VSZ = int(subprocess.run(["arm-none-eabi-gcc", "-I.", "-mthumb", "-S", "-x", "c", "-", "-o", "-"], input='#include "src/samplr.h"\nchar o_x[sizeof(struct smvoice)];', capture_output=True, text=True).stdout.split(".space")[1].split()[0])
 
@@ -41,14 +41,11 @@ def sounding():
     return [f for f in range(28) if vc(f, "g_on") or vc(f, "on") or vc(f, "env", "f") > 0 or vc(f, "g_env", "f") > 0]
 
 
-# ---- HARM: picks LIVE by itself
-npad_id = sm(OFF["id"], "i")
-e.call("samplr_set_mode", 0)
-if npad_id == LIVE_ID:
+# ---- HARM on LIVE
+if sm(OFF["id"], "i") != LIVE_ID:
     e.call("samplr_select", 1, count=50_000_000)
-pad = sm(OFF["id"], "i")
 e.call("samplr_set_mode", 5, count=50_000_000)
-check("HARM picks the live input itself", pad == 5 and sm(OFF["id"], "i") == LIVE_ID and sm(OFF["mode"], "B") == 5, (pad, sm(OFF["id"], "i")))
+check("HARM keeps the source that is chosen (LIVE)", sm(OFF["id"], "i") == LIVE_ID and sm(OFF["mode"], "B") == 5, sm(OFF["id"], "i"))
 play(60)
 check("silent with no key down (DRY off)", max(map(abs, play(4))) == 0.0)
 
@@ -128,9 +125,68 @@ midi(0xB3, 123, 0)
 play(8)
 check("all notes off: silent", notes() == [] and sounding() == [] and max(map(abs, play(2))) == 0.0, (notes(), sounding()))
 
-# ---- back to a sample: every mode plays notes
+# ---- HARM on a sample: its own speed, whatever the key
+HP = struct_offsets(["h_run", "h_pass", "h_pos"])
+e.call("samplr_select", 1, count=50_000_000)
+check("a pad's sample can be the source", sm(OFF["id"], "i") == 5 and sm(OFF["mode"], "B") == 5, sm(OFF["id"], "i"))
+P = 185.0
+smp = lambda f: (0.2 + 0.4 * min(max((f - 7952) / 480, 0), 1)) * math.sin(2 * math.pi * P * f / 48000)     # quiet, then loud from half way
+for b_ in range(2):
+    e.uc.mem_write(BUFL + b_ * 0x8000, struct.pack("<8192f", *[smp(b_ * 8192 + i) for i in range(8192)]))
+quiet = lambda nb: play(nb, lambda a: 0.0)
+quiet(4)
+check("no key: silent", max(map(abs, quiet(2))) == 0.0 and sm(HP["h_run"], "B") == 0)
+for st in (0, 12, 7, -5, -12, 4):
+    touch(0, 0, key(st), 0)
+    x = quiet(62)                                                # 15872 frames: nearly once through
+    want = P * 2 ** (st / 12)
+    a, b = x[1500:7000], x[9500:15000]
+    la, lb = level(a, want), level(b, want)
+    wrong = max(level(b, P * 2 ** (q / 12)) for q in (-12, -5, 0, 4, 7, 12) if q != st)
+    env = [max(map(abs, x[i:i + 512])) for i in range(0, 15872, 512)]
+    onset = next(i for i, y in enumerate(env) if y > 2.0 * la) * 512
+    jump = max(abs(x[i + 1] - x[i]) for i in range(len(x) - 1))
+    lim = 2 * math.pi * want / 48000 * .6 * .7 * 1.7
+    check(f"sample, key {st:+d}: {want:.0f} Hz at the sample's own speed (the loud half comes half way through), no step",
+          la > .08 and lb > .25 and wrong < .5 * lb and 5600 <= onset <= 9800 and jump < lim, (round(la, 3), round(lb, 3), round(wrong, 3), onset, round(jump, 4), round(lim, 4)))
+    touch(2, 0, 0, 0)
+    quiet(8)
+check("the key up: silent, the playhead stopped", max(map(abs, quiet(2))) == 0.0 and sm(HP["h_run"], "B") == 0)
+touch(0, 0, key(0), 0)
+quiet(3)
+check("a new press starts from the start", sm(HP["h_pos"], "i") == 3 * N, sm(HP["h_pos"], "i"))
+quiet(20)
+touch(0, 1, key(7), 0)
+x = quiet(8)
+check("a second key joins where the first one is", sm(HP["h_pos"], "i") == 31 * N and level(x, P * 2 ** (7 / 12)) > .06, (sm(HP["h_pos"], "i"), level(x, P * 2 ** (7 / 12))))
+x = quiet(60)
+check("it comes round the loop without a click", sm(HP["h_pass"], "B") == 1 and max(abs(x[i + 1] - x[i]) for i in range(len(x) - 1)) < .06 and sm(HP["h_pos"], "i") == 91 * N - LENF, (sm(HP["h_pos"], "i"), max(abs(x[i + 1] - x[i]) for i in range(len(x) - 1))))
+touch(2, 0, 0, 0)
+touch(2, 1, 0, 0)
+quiet(8)
+e.uc.mem_write(BL, struct.pack("<HH", 0xFFFF, 2))                # the first block is not loaded yet
+touch(0, 0, key(0), 0)
+quiet(5)
+check("a block that is not loaded: the playhead waits for it", sm(HP["h_pos"], "i") == 0 and sm(HP["h_run"], "B") == 1, sm(HP["h_pos"], "i"))
+e.uc.mem_write(BL, struct.pack("<HH", 1, 2))
+quiet(5)
+check("... and goes on when it is there", sm(HP["h_pos"], "i") == 5 * N, sm(HP["h_pos"], "i"))
+touch(2, 0, 0, 0)
+quiet(8)
+e.call("samplr_cycle", 9)
+midi(0x93, C3 + 12, 1)                                          # (a note that is hardly there)
+x = quiet(20)
+check("DRY 25: the sample under the keys", abs(max(x) - .2 * .9 * .25) < .01, max(x))
+midi(0x83, C3 + 12, 0)
+for _ in range(3):
+    e.call("samplr_cycle", 9)
+quiet(8)
+
+# ---- every mode plays notes
+for b_ in range(2):
+    e.uc.mem_write(BUFL + b_ * 0x8000, struct.pack("<8192f", *[sample(b_ * 8192 + i) for i in range(8192)]))
 e.call("samplr_set_mode", 0, count=50_000_000)
-check("leaving HARM brings the pad's sample back", sm(OFF["id"], "i") == 5, sm(OFF["id"], "i"))
+check("the source stays when the mode changes", sm(OFF["id"], "i") == 5, sm(OFF["id"], "i"))
 midi(0x93, 36 + 3, 127)
 o = play(2)
 on = [f for f in range(28) if vc(f, "on")]
@@ -185,5 +241,16 @@ check("the firmware's message poll hands the note to SMPLER, and to the firmware
 e.call("samplr_cycle", 15)
 play(6)
 check("MIDI OFF lets go", notes() == [] and sounding() == [] and sm(MO["mch"], "B") == 0, notes())
+# ---- LIVE, frozen: what is on the screen is a sample
+e.call("samplr_select", 1, count=50_000_000)
+e.call("samplr_set_mode", 5, count=50_000_000)
+play(60)
+e.call("samplr_live_freeze")
+quiet(2)
+e.uc.mem_write(SMP + OFF["lp_a"], struct.pack("<i", LEN_L - 14000))
+touch(0, 0, key(7), 0)
+x = quiet(40)
+check("LIVE frozen: the keys play what was kept", level(x[1500:9000], F0 * 2 ** (7 / 12)) > .2, level(x[1500:9000], F0 * 2 ** (7 / 12)))
+touch(2, 0, 0, 0)
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)

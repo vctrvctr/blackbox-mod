@@ -28,13 +28,13 @@
    "date": "2026-12-26",
    "component": "patcher",
    "version": "1.30",
-   "text": "SMPLER's harmonizer (HARM) works on samples too"
+   "text": "SMPLER: the harmonizer (HARM) works on samples too, on a big piano keyboard with zoom; an input level for LIVE"
   },
   {
    "date": "2026-12-26",
    "component": "samplr",
    "version": "1.6",
-   "text": "HARM also plays samples: chords at the sample's own speed, looping; it uses the source picked on the SMPL sheet (LIVE for the input), and LIVE can be frozen"
+   "text": "HARM also plays samples: chords at the sample's own speed, looping; it uses the source picked on the SMPL sheet (LIVE for the input), and LIVE can be frozen. HARM's keyboard is a piano: 1, 2 or 4 octaves on the screen. LIVE has an input level, up to +36 dB with a meter; it and the MIDI channels are kept by SAVE"
   },
   {
    "date": "2026-12-26",

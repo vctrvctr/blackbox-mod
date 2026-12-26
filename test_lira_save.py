@@ -110,7 +110,7 @@ notes = [None] * 8
 e.call("lira_save")
 check("save: bbmod.bin written with create-always (mode 0x0a), then the general file bbgen.bin", all(x in opened for x in (("bbmod.bin", 0x0A), ("0:/bbmod.bin", 0x0A), ("bbgen.bin", 0x0A), ("0:/bbgen.bin", 0x0A))) and len(disk["bbmod.bin"]) > 1000 and disk["bbmod.bin"] == disk["0:/bbmod.bin"], str(opened[-8:]) + " %d bytes" % len(disk.get("bbmod.bin", b"")))
 gen = disk.get("bbgen.bin", b"")
-check("bbgen.bin: magic 8GEN, version 1, its own size, the Looper's 15 options and a crc", gen[:4] == b"8GEN" and struct.unpack("<HH", gen[4:8])[0] == 1 and struct.unpack("<HH", gen[4:8])[1] == len(gen) and len(gen) > 200, str((gen[:8], len(gen))))
+check("bbgen.bin: magic 8GEN, version 1, its own size, the Looper's 15 options and a crc", gen[:4] == b"8GEN" and struct.unpack("<HH", gen[4:8])[0] == 1 and struct.unpack("<HH", gen[4:8])[1] == len(gen) - 16 and gen[-16:-12] == b"SMX1" and len(gen) > 200, str((gen[:8], len(gen))))
 e.call("lira_ui_learn", 1, 0)
 e.call("lira_ui_learn", 2, 210)
 e.call("lira_midi_msg", 0xB2, 33, 5)
@@ -213,13 +213,13 @@ check("the idle pass: both files written (bbmod.bin and bbgen.bin), the stock po
 check("... the state is SAVED (2)", ui_save(1) == 2)
 g = disk["bbgen.bin"]
 import zlib
-check("bbgen.bin: magic 8GEN, version 1, size, the crc matches (FNV over all but the last 4 bytes)", g[:4] == b"8GEN" and g[8:12] != b"" and len(g) == struct.unpack("<H", g[6:8])[0], str((g[:8], len(g))))
+check("bbgen.bin: magic 8GEN, version 1, size, the crc matches (FNV over all but the last 4 bytes)", g[:4] == b"8GEN" and g[8:12] != b"" and len(g) == struct.unpack("<H", g[6:8])[0] + 16, str((g[:8], len(g))))
 def fnv(b):
     h = 2166136261
     for x in b:
         h = ((h ^ x) * 16777619) & 0xFFFFFFFF
     return h
-check("... crc ok", struct.unpack("<I", g[-4:])[0] == fnv(g[:-4]))
+check("... crc ok", struct.unpack("<I", g[-20:-16])[0] == fnv(g[:-20]))
 m = disk["bbmod.bin"]
 check("bbmod.bin: magic 8RND, version 3, and its crc", m[:4] == struct.pack("<I", 0x444e5238), str(m[:4]))
 n_open = len(opened)

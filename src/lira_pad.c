@@ -814,6 +814,8 @@ static char *put_u(char *p, unsigned v)
     return p;
 }
 
+#pragma GCC push_options
+#pragma GCC optimize("Os", "no-tree-loop-distribute-patterns")      /* (screen, taps, files: size, not speed) */
 /* An ENV control's value as shown: "3MS", "0.60S", "2.4S", "X1.0" (b >= 8 bytes); 0 if c is not one. */
 int lira_ui_env_text(int c, char *b)
 {
@@ -1183,6 +1185,8 @@ void lira_midi_msg(unsigned st, unsigned cc, unsigned val)
 
 #define LIRA_USB_ON lira_usb_hook
 const volatile uint8_t lira_usb_hook = 1;                  /* 1: the USB host receive callback is looked at (a switch: 0 leaves it to the stock firmware alone) */
+
+#pragma GCC pop_options
 
 static inline int bkp_ok(void)                             /* the pool pointer is in the backup SRAM: only once its clock and write access are on (an interrupt can come before that) */
 {
@@ -1690,6 +1694,8 @@ void lira_page_run(float *l, float *r, int n)
         g->dsp = (uint16_t)((int)g->dsp + ((int)((DWT_CYCCNT - c0) / (g->per / 1000u + 1u)) - (int)g->dsp) / 10);
 }
 
+#pragma GCC push_options
+#pragma GCC optimize("Os", "no-tree-loop-distribute-patterns")      /* (screen, taps, files: size, not speed) */
 /* The readouts: 0 this synth's share of the audio task (percent), 1 the audio task's load when this runs, 2 the shedding step */
 int lira_ui_load(int which)
 {
@@ -2038,6 +2044,8 @@ void lira_ui_action(int a)
     }
 }
 
+#pragma GCC pop_options
+
 /* the events of one layer removed */
 static void gdrop(struct pool *p, struct pg *g, int layer)
 {
@@ -2192,6 +2200,8 @@ static void gstep(struct pool *p, struct pg *g, int n)
         g->sph -= 16.0f * bf;
 }
 
+#pragma GCC push_options
+#pragma GCC optimize("Os", "no-tree-loop-distribute-patterns")      /* (screen, taps, files: size, not speed) */
 int lira_ui_note(int v)
 {
     struct pool *p = pool();
@@ -2349,6 +2359,8 @@ int lira_ui_flats(void)                                    /* the page's notes a
     return p ? lira_flats_for(p->pg.space, p->pg.root) : 0;
 }
 
+#pragma GCC pop_options
+
 /* The eight round buttons' LEDs show which voices are on, while the page is up. Each is one GPIO pin (the firmware has no colour or
    brightness for them): LedPin (0x080436b0) drives it, and a non-zero state byte in the LED table (12 bytes per LED, the byte at +8)
    keeps the stock software dimming away from it. The stock GUI resets all eight when the screen changes. */
@@ -2502,6 +2514,8 @@ void lira_rec_put(int which, const float *l, const float *r, int n)   /* an engi
     }
 }
 
+#pragma GCC push_options
+#pragma GCC optimize("Os", "no-tree-loop-distribute-patterns")      /* (screen, taps, files: size, not speed) */
 /* ---- saving: the synth's settings go into bbmod.bin next to the project's settings.tml, written when the project is saved and read
    when it is loaded. Both run in the file task (the firmware's preset queue handlers at 0x080930ce / 0x080930e0 are hooked), which
    is the only task that may use the SD card. FatFs is plain: f_open 0x08086534, f_write 0x08086a06, f_read 0x08086866, f_close 0x08086d76. ---- */
@@ -2872,7 +2886,17 @@ struct gen {
     uint8_t ton[T2M_INPUTS], tport[T2M_INPUTS], has_t2m, _r;
     uint32_t crc;
 };
-_Static_assert(sizeof(struct gen) <= 1280, "the general file must fit the pool's buffer");
+/* Since SMPLER 1.7 the file goes on after it: an older mod reads the first part only, a file without it (an older mod's) loads as before. */
+struct genx {
+    struct gen g;
+    uint32_t magic;
+    uint8_t sm[8];                                       /* samplr_save */
+    uint32_t sum;
+};
+#define GENX_MAGIC 0x31584d53u                           /* "SMX1" */
+void samplr_save(uint8_t *q);
+void samplr_restore(const uint8_t *q);
+_Static_assert(sizeof(struct genx) <= 1280, "the general file must fit the pool's buffer");
 
 static uint32_t gen_crc(const struct gen *g)
 {
@@ -2887,6 +2911,14 @@ static void gen_copy(void *d, const void *s, unsigned n)    /* (no memcpy in the
 {
     for (unsigned i = 0; i < n; i++)
         ((volatile uint8_t *)d)[i] = ((const volatile uint8_t *)s)[i];
+}
+
+static uint32_t genx_sum(const struct genx *x)
+{
+    uint32_t h = GENX_MAGIC;
+    for (int i = 0; i < 8; i++)
+        h = (h ^ x->sm[i]) * 16777619u;
+    return h;
 }
 
 static void gen_save(struct pool *p)
@@ -2912,7 +2944,11 @@ static void gen_save(struct pool *p)
         }
     }
     g->crc = gen_crc(g);
-    p->ml.scg = (uint8_t)put_file(p, "bbgen.bin", "0:/bbgen.bin", g, sizeof *g);
+    struct genx *x = (struct genx *)g;
+    x->magic = GENX_MAGIC;
+    samplr_save(x->sm);
+    x->sum = genx_sum(x);
+    p->ml.scg = (uint8_t)put_file(p, "bbgen.bin", "0:/bbgen.bin", g, sizeof *x);
 }
 
 /* The general file, once after boot: tried from the card task's passes (lira_save_service) and by the project load. Returns 1 when it is settled (loaded, or no file there, or
@@ -2923,14 +2959,17 @@ static int gen_load(struct pool *p)
         return 1;
     struct gen *g = (struct gen *)p->blob;
     unsigned br = 0;
-    int rc = get_file(p, "bbgen.bin", "0:/bbgen.bin", g, sizeof *g, &br);
+    int rc = get_file(p, "bbgen.bin", "0:/bbgen.bin", g, sizeof(struct genx), &br);
     if (rc != 0 && rc != 4 && rc != 5)
         return 0;                                            /* (not ready: later) */
     p->gen_loaded = 1;
-    if (rc != 0 || br != sizeof *g || g->magic != GEN_MAGIC || g->ver != 1 || g->size != sizeof *g || g->crc != gen_crc(g))
+    if (rc != 0 || br < sizeof *g || g->magic != GEN_MAGIC || g->ver != 1 || g->size != sizeof *g || g->crc != gen_crc(g))
         return 1;
     for (int i = 0; i < LOOPER_OPTS; i++)
         looper_set_opt(i, g->lopt[i]);
+    const struct genx *x = (const struct genx *)g;
+    if (br >= sizeof *x && x->magic == GENX_MAGIC && x->sum == genx_sum(x))
+        samplr_restore(x->sm);
     p->ml.n = g->ml.n > ML_MAX ? 0 : g->ml.n;
     for (int i = 0; i < p->ml.n; i++)
         p->ml.m[i] = g->ml.m[i];
@@ -3033,3 +3072,5 @@ void lira_sd_inner(void *obj)
     lira_save_service();
     ((void (*)(void *))lira_sd_next_inner)(obj);
 }
+
+#pragma GCC pop_options

@@ -99,7 +99,7 @@ check("fsck.vfat is clean after the writes", fs.returncode == 0, fs.stdout[-200:
 out = "out/sd/rt_bbgen.bin"
 subprocess.run(["mcopy", "-n", "-i", CARD, "::/bbgen.bin", out], check=True)
 g = open(out, "rb").read()
-check("bbgen.bin on the card: magic 8GEN, version 1, its size, a good crc", g[:4] == b"8GEN" and struct.unpack("<HH", g[4:8]) == (1, len(g)), (g[:8], len(g)))
+check("bbgen.bin on the card: magic 8GEN, version 1, its size, a good crc", g[:4] == b"8GEN" and struct.unpack("<HH", g[4:8]) == (1, len(g) - 16) and g[-16:-12] == b"SMX1", (g[:8], len(g)))
 
 # ---- run 2: a power cycle. The card image is re-read; nothing of run 1's RAM is left
 e2, card2 = boot()

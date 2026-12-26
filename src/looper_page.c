@@ -1368,26 +1368,47 @@ static void draw_sm_top(struct sm *s, const char *info)
     draw_load(P->w - 10);
 }
 
-/* HARM: 25 keys, an octave down to an octave up from the source's own pitch (the bright one in the middle); a key that sounds has its finger's colour (a MIDI note: white). */
+/* HARM: a keyboard of one, two or four octaves (samplr_key_at has the same layout). The key with the bar is the source's own pitch; a key that sounds has its finger's
+ * colour (a MIDI note: raspberry). The numbers: semitones from the source's pitch. */
+static int harm_col(struct sm *s, int st, int col)
+{
+    for (int f = 0; f < SM_NV; f++)
+        if (s->v[f].g_on && s->v[f].g_harm && s->v[f].g_st == st)
+            col = f >= SM_LTBASE && f < SM_LBASE ? C_PINK : sm_vcol(f);
+    return col;
+}
+
 static void draw_harm(struct sm *s, int wx, int wy, int wh)
 {
-    for (int k = 0; k < 25; k++) {
-        int st = k - 12, pc = (st + 12) % 12, x = wx + 12 * k, on = -1;
-        int black = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
-        for (int f = 0; f < SM_NV; f++)
-            if (s->v[f].g_on && s->v[f].g_harm && s->v[f].g_st == st)
-                on = f;
-        box(x + 1, wy + 16, 10, wh - 32, on >= 0 ? sm_vcol(on) : black ? C_DARK : C_WAVE);
-        if (!pc) {                                                /* the octaves: how far from the input */
-            const char *l = st < 0 ? "-12" : st ? "+12" : "0";
-            text_c(st < 0 ? wx : st ? wx + SM_W - 24 : x - 6, wy + wh - 11, 24, st ? l : "0", st ? C_GREY : C_WHITE, 1);
-            if (!st)
-                box(x + 1, wy + wh - 14, 10, 2, C_CYAN);
+    static const uint8_t wk[7] = {0, 2, 4, 5, 7, 9, 11};
+    int no = SM_KEY_OCTS(s->h_zoom), nw = 7 * no + 1, y = wy + 4, h = wh - 5, hb = 600 * wh / 1024 - 4;
+    for (int w = 0; w < nw; w++) {
+        int st = (s->h_oct + w / 7) * 12 + wk[w % 7], x = wx + w * SM_W / nw, x1 = wx + (w + 1) * SM_W / nw;
+        box(x, y, x1 - x - 1, h, harm_col(s, st, C_LIGHT));
+        if (!st)
+            box(x, y + h - 4, x1 - x - 1, 4, C_TEAL);
+        if (s->h_zoom < 2 || w % 7 == 0) {
+            char b[5], *q = b;
+            if (st)
+                *q++ = st < 0 ? '-' : '+';
+            q = put_uint(q, (unsigned)(st < 0 ? -st : st));
+            *q = 0;
+            int cx = s->h_zoom < 2 ? x : x - 4, cw = s->h_zoom < 2 ? x1 - x : x1 - x + 8;
+            cx = cx < wx ? wx : cx + cw > wx + SM_W ? wx + SM_W - cw : cx;
+            text_c(cx, y + h - 15, cw, b, C_BG, 1);
         }
+    }
+    for (int w = 0; w < nw - 1; w++) {
+        if (w % 7 == 2 || w % 7 == 6)
+            continue;
+        int st = (s->h_oct + w / 7) * 12 + wk[w % 7] + 1, c = wx + (w + 1) * SM_W / nw, hw = 300 * SM_W / nw / 1024;
+        int col = harm_col(s, st, C_DARK);
+        box(c - hw - 1, y, 2 * hw + 1, hb, C_BG);
+        box(c - hw, y, 2 * hw - 1, hb - 1, col);
     }
     if (s->h_run && s->len > 0) {                                 /* a sample: where its playhead is */
         int x = (s->lp_a + s->h_pos) / (s->len / SM_W + 1);
-        box(wx + (x > SM_W - 3 ? SM_W - 3 : x), wy + wh - 3, 3, 3, C_WHITE);
+        box(wx + (x > SM_W - 3 ? SM_W - 3 : x), wy + 1, 3, 2, C_WHITE);
     }
 }
 
@@ -1495,16 +1516,15 @@ static void draw_samplr(void)
             box(P->w - 7, wy, 5, wh, C_DARK);
             box(P->w - 7, wy + wh - vh, 5, vh, C_YELLOW);
         }
-        {                                                         /* which encoder is which, in the corners of the waveform (2 x 2 like the encoders): top-left / top-right: attack, release (grain: spray, drift); bottom-left: the division (the slicer's count); bottom-right: the volume */
+        if (s->mode != SM_HARM) {                                 /* which encoder is which, in the corners of the waveform (2 x 2 like the encoders): top-left / top-right: attack, release (grain: spray, drift); bottom-left: the division (the slicer's count); bottom-right: the volume */
             int g = s->mode == SM_GRAIN;
-            const char *tl = g ? "SPRAY" : "ATK", *tr = g ? "DRIFT" : "REL", *bl = s->mode == SM_SLICER ? "SLICES" : s->mode == SM_ARP || g ? "DIV" : "", *br = "VOL";
+            const char *tl = g ? "SPRAY" : "ATK", *tr = g ? "DRIFT" : "REL", *bl = s->mode == SM_SLICER ? "SLICES" : s->mode == SM_ARP || g ? "DIV" : s->id == SM_LIVE ? "IN GAIN" : "", *br = "VOL";
             int n_tr = g ? 5 : 3, n_bl = s->mode == SM_SLICER ? 6 : 3;
             text(wx + 4, wy + 3, tl, C_GREY, 1);
             text(wx + SM_W - 12 - 6 * n_tr, wy + 3, tr, C_GREY, 1);
             if (*bl)
                 text(wx + 4, wy + wh - 11, bl, C_GREY, 1);
-            if (s->mode != SM_HARM)
-                text(wx + SM_W - 12 - 18, wy + wh - 11, br, C_GREY, 1);
+            text(wx + SM_W - 12 - 18, wy + wh - 11, br, C_GREY, 1);
             (void)n_bl;
         }
         if (!s->ov_ok) {                                          /* a streamed sample still loading */
@@ -1610,6 +1630,10 @@ static void draw_samplr(void)
         } else if (s->mode == SM_HARM) {
             static const char *const wn_name[3] = {"100 MS", "50 MS", "25 MS"};
             static const char *const hd_name[4] = {"DRY OFF", "DRY 25", "DRY 50", "DRY 100"};
+            static const char *const kz_name[3] = {"1 OCT", "2 OCT", "4 OCT"};
+            lab[0] = kz_name[s->h_zoom % 3];
+            lab[5] = s->h_zoom < 2 ? "< OCT" : 0;
+            lab[6] = s->h_zoom < 2 ? "OCT >" : 0;
             lab[1] = hd_name[s->h_dry & 3];
             on[1] = s->h_dry != 0;
             lab[3] = wn_name[s->h_win % 3];
@@ -1680,7 +1704,20 @@ static void draw_samplr(void)
             nm[16] = '~';
             nm[17] = 0;
         }
-        text_c(31, r1 + (SM_BH - 8) / 2, 104, nm[0] ? nm : "-", s->id == SM_LIVE ? C_PINK : C_LIGHT, 1);      /* (LIVE in the raspberry of the selection) */
+        if (s->id == SM_LIVE) {                                   /* LIVE: its input gain (drag sideways, or the bottom-left encoder) and the level after it */
+            char *q = nm + 4;
+            *q++ = ' ';
+            *q++ = '+';
+            q = put_uint(q, s->sc->lgdb);
+            *q++ = ' ';
+            *q++ = 'D';
+            *q++ = 'B';
+            *q = 0;
+            int lw = (int)(s->sc->lpk * 100.f);
+            box(33, r1 + SM_BH - 6, 100, 4, C_DARK);
+            box(33, r1 + SM_BH - 6, lw > 100 ? 100 : lw, 4, s->sc->lpk >= 1.f ? C_RED : s->sc->lpk > .7f ? C_YELLOW : C_GREEN);
+        }
+        text_c(31, r1 + (SM_BH - 8) / 2 - (s->id == SM_LIVE ? 3 : 0), 104, nm[0] ? nm : "-", s->id == SM_LIVE ? C_PINK : C_LIGHT, 1);      /* (LIVE in the raspberry of the selection) */
         sm_button(137, r1, 26, ">", 0);
         sm_button(165, r1, 38, iq_name[s->iq % 3], 0);
         if (!s->mch) {                                            /* MIDI in: OFF, or its channel on a second line: ? (waits for a note and takes its channel), 1..16, ALL */
@@ -1733,7 +1770,11 @@ static int sm_touch(int kind, int id, int x, int d)
     struct sm *s = samplr();
     if (s && s->dmoved[id & 3] >= 2) {                            /* a finger on the pitch box: sideways = semitones, a tap = back to 0 (the lift comes through sm_up) */
         int k = id & 3;
-        if (kind == 1) {
+        if (kind == 1 && s->dmoved[k] == 4) {                     /* (LIVE's name box: the input gain) */
+            int st = (x - s->fx0[k]) / 4;
+            samplr_live_gain_db(st);
+            s->fx0[k] = (int16_t)(s->fx0[k] + st * 4);
+        } else if (kind == 1) {
             int st = (x - s->fx0[k]) / 8;
             if (st) {
                 samplr_trans(st);
@@ -1828,6 +1869,8 @@ static int sm_touch(int kind, int id, int x, int d)
                     samplr_cycle(m == SM_GRAIN ? 6 : m == SM_SLICER ? 4 : m == SM_ARP ? 1 : m == SM_LOOP ? 13 : -1);
                 else if (i == 4)
                     samplr_cycle(m == SM_GRAIN ? 7 : m == SM_TAPE || m == SM_HARM ? -1 : 3);
+                else if ((i == 5 || i == 6) && m == SM_HARM)
+                    samplr_cycle(11 + i);
                 else if (i == 5 && m == SM_GRAIN)
                     samplr_cycle(8);
                 else if (i == 5 && m == SM_SLICER)
@@ -1855,7 +1898,10 @@ static int sm_touch(int kind, int id, int x, int d)
         } else {
             if (x < 30)
                 samplr_select(-1);
-            else if (x >= 136 && x < 164)
+            else if (x < 136 && s && s->id == SM_LIVE) {
+                s->dmoved[id & 3] = 4;
+                s->fx0[id & 3] = (int16_t)x;
+            } else if (x >= 136 && x < 164)
                 samplr_select(1);
             else if (x >= 164 && x < 204)
                 samplr_cycle(10);
@@ -2641,6 +2687,8 @@ void looper_view_msg(uint8_t *view, const uint16_t *msg)
                     samplr_env_knob(knob, counts);
                 else if (sm && SM_SHEET == SMS_FX)
                     samplr_fx_knob(knob, counts);
+                else if (sm && SM_SHEET == SMS_SMPL && knob == 1 && sm->id == SM_LIVE)
+                    samplr_live_gain(counts);
                 else if (sm)
                     samplr_knob(knob, counts);
             } else if (P->mode == M_TRIG)

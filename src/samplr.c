@@ -28,6 +28,7 @@ static inline int lat_of(const struct sm *s, int mode)
 static void loop_window(struct sm *s, int fxa, int fxb);
 static void live_overview(struct sm *s);
 static void live_start(struct smscr *sc);
+static float pow_db(int db);
 static inline int is_live(const struct sm *s)
 {
     return s->id == SM_LIVE;
@@ -67,7 +68,6 @@ static struct sm *trk_get(int t, int make)
     if (s->magic != SMAGIC) {                         /* the block was zeroed at boot */
         if (!make)
             return 0;
-        s->magic = SMAGIC;
         s->nslice = 16;
         s->gate = 1;
         s->vol = 1.f;
@@ -86,6 +86,8 @@ static struct sm *trk_get(int t, int make)
         s->g_rec = -1;
         for (int i = 0; i < SM_VOICES; i++)
             s->drag[i] = -1;
+        __asm__ volatile("" ::: "memory");                        /* (last: the audio task looks at the state only once it is whole) */
+        s->magic = SMAGIC;
     }
     s->sc = (struct smscr *)b9;
     return s;
@@ -664,9 +666,14 @@ void samplr_trans(int what)
 void samplr_cycle(int what)
 {
     struct sm *s = samplr();
-    if (!s || what < 0 || what > 15)
+    if (!s || what < 0 || what > 17)
         return;
-    if (what == 0) {
+    if (what == 16 || what == 17 || (what == 0 && s->mode == SM_HARM)) {      /* HARM's keyboard: the zoom, an octave down / up */
+        if (what == 0)
+            s->h_zoom = (uint8_t)((s->h_zoom + 1) % 3);
+        int o = s->h_oct + (what == 17) - (what == 16), hi = 2 - SM_KEY_OCTS(s->h_zoom);
+        s->h_oct = (int8_t)(o > hi ? hi : o < -2 ? -2 : o);
+    } else if (what == 0) {
         if (s->mode == SM_GRAIN)
             s->gfree ^= 1;
         else if (s->mode == SM_ARP)
@@ -869,6 +876,10 @@ void samplr_knob(int knob, int counts)
         rec_param(s, 0);
         return;
     }
+    if (knob == 1 && is_live(s) && (m == SM_TAPE || m == SM_LOOP || m == SM_HARM)) {      /* (a knob these modes have no use for: LIVE's input gain) */
+        samplr_live_gain(counts);
+        return;
+    }
     if (m == SM_GRAIN && knob == 1 && s->gfree) {
         float d = s->dens * (1.f + (float)counts * (1.f / 3200.f));
         s->dens = d < 1.f ? 1.f : d > 120.f ? 120.f : d;
@@ -919,6 +930,53 @@ void samplr_knob(int knob, int counts)
     }
     if (pid >= 0)
         rec_param(s, pid);
+}
+
+/* LIVE: the input gain. */
+void samplr_live_gain_db(int step)
+{
+    struct sm *s = samplr();
+    if (!s)
+        return;
+    int v = s->sc->lgdb + step;
+    s->sc->lgdb = (uint8_t)(v < 0 ? 0 : v > 36 ? 36 : v);
+}
+
+void samplr_live_gain(int counts)
+{
+    struct sm *s = samplr();
+    if (!s)
+        return;
+    int a = s->kacc[1] + counts, st = a / 120;
+    s->kacc[1] = (int16_t)(a - st * 120);
+    samplr_live_gain_db(st);
+}
+
+void samplr_save(uint8_t *q)
+{
+    struct sm *s = trk_get(0, 0);
+    for (int i = 0; i < 8; i++)
+        q[i] = 0;
+    if (!s)
+        return;
+    q[0] = s->sc->lgdb;
+    for (int t = 0; t < SM_TRACKS; t++) {
+        struct sm *k = trk_get(t, 0);
+        q[1 + t] = k && k->mch <= 17 ? k->mch : 0;
+    }
+}
+
+void samplr_restore(const uint8_t *q)
+{
+    struct sm *s = trk_get(0, 1);
+    if (!s)
+        return;
+    s->sc->lgdb = q[0] <= 36 ? q[0] : 0;
+    for (int t = 0; t < SM_TRACKS; t++) {
+        struct sm *k = q[1 + t] && q[1 + t] <= 17 ? trk_get(t, 1) : 0;
+        if (k)
+            k->mch = q[1 + t];
+    }
 }
 
 static char *cat(char *p, const char *q)
@@ -1022,6 +1080,10 @@ void samplr_info(char *out)
     }
     if (s->mode == SM_SLICER && s->seqm)
         p = cat(p, s->seqm == 1 ? " SEQ NAT" : " SEQ GRID");
+    if (is_live(s) && (s->mode == SM_TAPE || s->mode == SM_LOOP || s->mode == SM_HARM)) {
+        p = cat(p, " IN+");
+        p = num(p, s->sc->lgdb);
+    }
     if (s->rev)
         p = cat(p, " REV");
     {
@@ -1185,6 +1247,23 @@ static void release_finger(struct sm *s, int mode, int id, int own, int lat)
     v->held = 0;                                                  /* last: the sweep in the audio task must see the latched owner first */
 }
 
+/* HARM's keyboard on the screen: white keys the whole height, black ones over the upper part of their joints. fx, fy 0..1023 -> semitones from the source's own pitch. */
+int samplr_key_at(const struct sm *s, int fx, int fy)
+{
+    static const uint8_t wh[7] = {0, 2, 4, 5, 7, 9, 11};
+    int no = SM_KEY_OCTS(s->h_zoom), nw = 7 * no + 1, p = fx * nw, w = p >> 10, x = p & 1023;
+    int st = (s->h_oct + w / 7) * 12 + wh[w % 7], d = w % 7;
+    if (fy < 600) {
+        if (x > 1023 - 300 && d != 2 && d != 6 && w < nw - 1)
+            st++;
+        else if (x < 300 && d != 0 && d != 3)
+            st--;
+    }
+    return st;
+}
+
+#define KEY_FX(st) (((st) + 24) * 20 + 10)                        /* a key as a place, for the gesture recorder: the same whatever the keyboard shows */
+
 /* HARM: a key (st semitones from the input's own pitch) for voice id. A latched key that is pressed again goes; a finger whose last key is latched leaves it to a free
  * voice of its hand (so single taps with LATCH on build a chord of up to four). */
 static void harm_key(struct sm *s, int id, int own, int kind, int st, float gain)
@@ -1264,7 +1343,7 @@ static void touch_m(struct sm *s, int mode, int own, int lat, int kind, int id, 
         }
     }
     if (mode == SM_HARM) {
-        harm_key(s, id, own, kind, fx * 25 / 1024 - 12, yvol(s, mode, fy));
+        harm_key(s, id, own, kind, fx / 20 > 48 ? 24 : fx / 20 - 24, yvol(s, mode, fy));
         return;
     }
     if (mode == SM_SLICER) {
@@ -1515,12 +1594,17 @@ void samplr_touch(int kind, int id, int fx, int fy)
         return;
     fx = fx < 0 ? 0 : fx > 1023 ? 1023 : fx;
     fy = fy < 0 ? 0 : fy > 1023 ? 1023 : fy;
+    if (kind != 2 && s->mode != SM_HARM) {
+        s->mx = (int16_t)fx;
+        s->my = (int16_t)fy;
+    } else if (kind != 2) {
+        fx = KEY_FX(samplr_key_at(s, fx, fy));
+        fy = 100;                                                 /* (a key plays at full level) */
+    }
     int lat = lat_of(s, s->mode), was_drag = s->drag[id] >= 0 && s->drag[id] != 101;
     if (kind != 2) {
         s->lfx[id] = (int16_t)fx;
         s->lfy[id] = (int16_t)fy;
-        s->mx = (int16_t)fx;
-        s->my = (int16_t)fy;
     }
     touch_m(s, s->mode, 0, lat, kind, id, fx, fy);
     struct smgest *G = s->gest;
@@ -1614,7 +1698,7 @@ static void gest_capture_latched(struct sm *s, int L)
             struct smev *e = &G->ev[L][G->n[L]++];
             e->t = 0;
             if (v->g_harm)
-                e->w = EVMODE(SM_HARM) | (uint32_t)((v->g_st + 12) * 1024 / 25 + 20) << 6 | (uint32_t)((1.2f - v->gain) * 1023.f) << 16 | 1u << 26 | (uint32_t)f << 2;
+                e->w = EVMODE(SM_HARM) | (uint32_t)KEY_FX(v->g_st) << 6 | (uint32_t)((1.2f - v->gain) * 1023.f) << 16 | 1u << 26 | (uint32_t)f << 2;
             else
                 e->w = (uint32_t)SM_GRAIN << 4 | (uint32_t)pos_fx(s, v->g_centre) << 6 | (uint32_t)fy << 16 | 1u << 26 | (uint32_t)f << 2;
             v->owner = 0xfe;
@@ -1893,6 +1977,16 @@ int looper_grid_index(float beats, float sph, int n);
  * screen's left edge is at q = sc->lrem. A position goes screen -> buffer (+ lrem) when a note starts, a grain is born or a slice starts over, and then runs
  * on with the sound; when lbase moves on (every 8192 frames) the playing cursors move back by that much (live_shift). A finger that stays where it is hears the
  * input going by (a note that starts again, a new grain); a note that plays on keeps its place in the sound. ---- */
+static float pow_db(int db)                                       /* 0..36 dB as a factor */
+{
+    float g = 1.f;
+    for (; db >= 6; db -= 6)
+        g *= 1.9952623f;
+    for (; db > 0; db--)
+        g *= 1.1220185f;
+    return g;
+}
+
 static inline int8_t live_q(float x)                              /* a peak for the waveform: -127..127 = full scale (the page scales it up, see live_overview) */
 {
     x *= 127.f;
@@ -1908,6 +2002,8 @@ static void live_start(struct smscr *sc)
     sc->lon = 1;
     sc->lfrz = 0;
     sc->lA = 0;
+    sc->lg = pow_db(sc->lgdb);
+    sc->lpk = 0.f;
     sc->lcnt = 0;
     sc->lmn = sc->lmx = 0.f;
     sc->lbase = -((SM_LIVE_LEN + 8191) & ~8191);
@@ -1925,6 +2021,11 @@ static void live_block(struct smscr *sc, int n)
         return;
     }
     int32_t old = sc->lbase;
+    float gt = pow_db(sc->lgdb), g = sc->lg, gd = (gt - g) * (1.f / (float)n);     /* the input gain, without a step */
+    float cl = sc->lgdb ? 1.f : 8.f;                              /* with gain added it clips at full level (never a blast); without, only a wild number is cut */
+    sc->lg0 = g;
+    sc->lg = gt;
+    sc->lpk *= .985f;
     if (!sc->lfrz) {
         const float *il = 0, *ir = 0;
         if (!looper_input(&il, &ir, n))
@@ -1943,7 +2044,8 @@ static void live_block(struct smscr *sc, int n)
             float mn = sc->lmn, mx = sc->lmx;
             if (il) {
                 for (int j = 0; j < m; j++) {
-                    float l = __builtin_fminf(__builtin_fmaxf(il[i + j], -8.f), 8.f), r = __builtin_fminf(__builtin_fmaxf(ir[i + j], -8.f), 8.f);   /* (not a wild number) */
+                    g += gd;
+                    float l = __builtin_fminf(__builtin_fmaxf(il[i + j] * g, -cl), cl), r = __builtin_fminf(__builtin_fmaxf(ir[i + j] * g, -cl), cl);
                     L[j] = l;
                     R[j] = r;
                     float x = (l + r) * .5f;
@@ -1956,6 +2058,7 @@ static void live_block(struct smscr *sc, int n)
                 mn = __builtin_fminf(mn, 0.f);
                 mx = __builtin_fmaxf(mx, 0.f);
             }
+            sc->lpk = __builtin_fmaxf(sc->lpk, __builtin_fmaxf(mx, -mn));
             sc->lmn = mn;
             sc->lmx = mx;
             sc->lcnt += (uint32_t)m;
@@ -3323,10 +3426,11 @@ static int run_voices(struct sm *s, float *bl, float *br, int n)
     const float *xl = 0, *xr = 0;
     if (dry && looper_input(&xl, &xr, n)) {
         static const float lv[4] = {0.f, .25f, .5f, 1.f};
-        float g = lv[s->h_dry & 3] * s->vol;
+        float g = lv[s->h_dry & 3] * s->vol, w = s->sc->lg0, wd = (s->sc->lg - w) * (1.f / (float)n), cl = s->sc->lgdb ? 1.f : 8.f;
         for (int i = 0; i < n; i++) {
-            bl[i] += xl[i] * g;
-            br[i] += xr[i] * g;
+            w += wd;
+            bl[i] += __builtin_fminf(__builtin_fmaxf(xl[i] * w, -cl), cl) * g;
+            br[i] += __builtin_fminf(__builtin_fmaxf(xr[i] * w, -cl), cl) * g;
         }
     }
     s->n_voices = (uint8_t)nv;
@@ -3757,7 +3861,9 @@ uint32_t samplr_sig(void)
     }
     h = h * 31u + (uint32_t)s->sc->prof + ((uint32_t)s->sc->shr + s->sc->shg + s->sc->shb + s->sc->shm + s->sc->shp + s->sc->shd + s->sc->shl +
                                                      s->sc->shxp + s->sc->shxd + s->sc->shxl + s->sc->shxr + s->t_peak_shown) / 8u;
-    h = h * 31u + ((uint32_t)s->mode | (uint32_t)s->mch << 3 | (uint32_t)s->h_win << 8 | (uint32_t)s->h_dry << 10);
+    h = h * 31u + ((uint32_t)s->mode | (uint32_t)s->mch << 3 | (uint32_t)s->h_win << 8 | (uint32_t)s->h_dry << 10 | (uint32_t)s->h_zoom << 12 | (uint32_t)(s->h_oct + 2) << 14 | (uint32_t)s->sc->lgdb << 17);
+    if (is_live(s))
+        h = h * 31u + (uint32_t)(s->sc->lpk * 40.f);
     for (int f = 0; f < SM_NV && s->mode == SM_HARM; f++)
         h = h * 31u + (s->v[f].g_on ? 100u + (uint32_t)s->v[f].g_st : 0u);
     if (s->mode == SM_HARM && s->h_run)

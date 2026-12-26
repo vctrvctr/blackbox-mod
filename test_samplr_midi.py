@@ -49,7 +49,41 @@ check("HARM keeps the source that is chosen (LIVE)", sm(OFF["id"], "i") == LIVE_
 play(60)
 check("silent with no key down (DRY off)", max(map(abs, play(4))) == 0.0)
 
-key = lambda st: int((st + 12.5) * 1024 / 25)
+KB = struct_offsets(["h_zoom", "h_oct"])
+
+
+def key(st):
+    """a place (x of 0..1023, at the top of the keyboard) where the key st is"""
+    octs = (1, 2, 4)[sm(KB["h_zoom"], "B")]
+    o, d = divmod(st - 12 * sm(KB["h_oct"], "b"), 12)
+    white = {0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6}
+    w = o * 7 + (white[d] + .5 if d in white else white[d - 1] + 1)
+    assert 0 <= w <= 7 * octs + 1, st
+    return int(w * 1024 / (7 * octs + 1))
+
+
+from unicorn.arm_const import UC_ARM_REG_R0
+def kat(x, y):
+    e.call("samplr_key_at", SMP, x, y)
+    return struct.unpack("<i", struct.pack("<I", e.uc.reg_read(UC_ARM_REG_R0)))[0]
+
+kb = lambda: (sm(KB["h_zoom"], "B"), sm(KB["h_oct"], "b"))
+check("the keyboard starts as one octave, from the source's own pitch up", kb() == (0, 0) and [kat(key(q), 0) for q in range(13)] == list(range(13)), kb())
+check("the lower part of it is white keys only", [kat(x, 900) for x in range(64, 1024, 128)] == [0, 2, 4, 5, 7, 9, 11, 12])
+for _ in range(4):
+    e.call("samplr_cycle", 16)
+check("OCT down stops two octaves down", kb() == (0, -2) and kat(key(-24), 0) == -24, kb())
+for _ in range(5):
+    e.call("samplr_cycle", 17)
+check("OCT up stops at the top octave (+12..+24)", kb() == (0, 1) and kat(key(24), 0) == 24, kb())
+e.call("samplr_cycle", 0)
+check("zoom: two octaves, still inside -24..+24", kb() == (1, 0) and [kat(key(q), 0) for q in range(25)] == list(range(25)), kb())
+e.call("samplr_cycle", 0)
+check("zoom: all four octaves", kb() == (2, -2) and [kat(key(q), 0) for q in range(-24, 25)] == list(range(-24, 25)), kb())
+e.call("samplr_cycle", 0)
+e.call("samplr_cycle", 0)
+e.call("samplr_cycle", 17)
+check("(two octaves, -12..+12, for what follows)", kb() == (1, -1), kb())
 for st in (12, 7, -5, -12, 4):
     touch(0, 0, key(st), 0)
     play(8)
@@ -252,5 +286,42 @@ touch(0, 0, key(7), 0)
 x = quiet(40)
 check("LIVE frozen: the keys play what was kept", level(x[1500:9000], F0 * 2 ** (7 / 12)) > .2, level(x[1500:9000], F0 * 2 ** (7 / 12)))
 touch(2, 0, 0, 0)
+e.call("samplr_live_freeze")
+
+# ---- LIVE's input gain
+play(8)
+e.call("samplr_cycle", 9)                                        # DRY 25: the input as HARM hears it
+quarter = level(play(24), F0)
+e.call("samplr_live_gain_db", 12)
+play(4)
+x = play(24)
+check("the input gain: +12 dB is four times as loud", abs(level(x, F0) / quarter - 10 ** (12 / 20)) < .1, level(x, F0) / quarter)
+e.call("samplr_live_gain_db", -12)
+play(4)
+x = play(1) + (e.call("samplr_live_gain_db", 6), play(2))[1]
+check("a change of the gain is a ramp, not a step", max(abs(x[i + 1] - x[i]) for i in range(len(x) - 1)) < 2.2 * 2 * math.pi * F0 / 48000 * quarter * 2, max(abs(x[i + 1] - x[i]) for i in range(len(x) - 1)))
+LG = lambda: bytes(e.uc.mem_read(0x24039000, 8))
+e.call("samplr_live_gain", 240)
+e.call("samplr_save", 0x24039000)
+check("the encoder turns it (120 counts a dB), it is in what is saved", LG()[0] == 8, LG().hex())
+e.call("samplr_live_gain_db", 99)
+e.call("samplr_save", 0x24039000)
+check("36 dB at most", LG()[0] == 36)
+play(4)
+check("... and too loud an input does not break the sound", max(map(abs, play(20, lambda a: 40.0 * sine(a)))) < .5)
+e.uc.mem_write(0x24039000, bytes([14, 5, 17, 0, 0, 0, 0, 0]))
+e.call("samplr_restore", 0x24039000)
+e.uc.mem_write(0x24039000, bytes(8))
+e.call("samplr_save", 0x24039000)
+check("what was saved comes back: the gain, the tracks' MIDI channels", LG()[:3] == bytes([14, 5, 17]) and sm(MO["mch"], "B") == 5, LG().hex())
+e.uc.mem_write(0x24039000, bytes([200, 99, 0, 0, 0, 0, 0, 0]))
+e.call("samplr_restore", 0x24039000)
+e.call("samplr_save", 0x24039000)
+check("values out of range are left out", LG()[0] == 0 and LG()[1] == 5, LG().hex())
+for nt in (30, 40, 60):
+    midi(0x94, nt, 100)
+play(6)
+for nt in (30, 40, 60):
+    midi(0x84, nt, 0)
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)

@@ -60,13 +60,19 @@ for m_, name in ((1, "samplr_tape"), (2, "samplr_arp"), (3, "samplr_grain"), (4,
 e.call("samplr_set_mode", 5, count=50_000_000)                 # HARM, with a chord held (LATCH)
 e.call("samplr_cycle", 2)
 for st in (0, 4, 7):
-    e.call("samplr_touch", 0, 0, int((st + 12.5) * 1024 / 25), 0); block([0.0] * N); e.call("samplr_touch", 2, 0, 0, 0); block([0.0] * N)
+    e.call("samplr_touch", 0, 0, {0: 64, 4: 320, 7: 576}[st], 0); block([0.0] * N); e.call("samplr_touch", 2, 0, 0, 0); block([0.0] * N)
 draw(0); snap("samplr_harm")
+for z in (2, 4):                                                 # (its other two zooms: looked at, not in the manual)
+    e.call("samplr_cycle", 0); draw(0); snap("harm_%d" % z)
 e.call("samplr_cycle", 2)
 e.call("samplr_set_mode", 0, count=50_000_000)
 for i, nm in enumerate(("q", "all")):                           # (the MIDI button's other labels: looked at, not in the manual)
     e.call("samplr_cycle", 15); e.uc.mem_write(PAGE + 18, struct.pack("<H", 3)); draw(0); snap("midi_" + nm)
 e.call("samplr_cycle", 15)
+e.call("samplr_select", 0xFFFFFFFF, count=50_000_000); e.call("samplr_live_gain_db", 12)       # (LIVE on the SMPL sheet)
+for j in range(12):
+    block([.03 * drum((j * N + i) * 3) for i in range(N)])
+e.uc.mem_write(PAGE + 18, struct.pack("<H", 3)); draw(0); snap("smpl_live"); e.call("samplr_select", 1, count=50_000_000)
 for sheet, name in ((1, "samplr_rec"), (2, "samplr_fx"), (3, "samplr_smpl")):
     e.uc.mem_write(PAGE + 18, struct.pack("<H", sheet)); draw(0); snap(name)
 '''

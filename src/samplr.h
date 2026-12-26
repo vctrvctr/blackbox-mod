@@ -144,6 +144,8 @@ struct sm {
     uint8_t mch;                            /* MIDI in: 0 off, 1..16 the channel, 17 any, 18 waiting for a note (its channel is taken) */
     uint8_t mrr;                            /* the MIDI voice that is taken next when all are held */
     uint8_t h_win, h_dry;                   /* HARM: the window (0 100 ms, 1 50, 2 25), the source itself (0 off, 1 25 %, 2 50, 3 100) */
+    uint8_t h_zoom;                         /* the keyboard on the screen: 0 one octave, 1 two, 2 four */
+    int8_t h_oct;                           /* ... its lowest octave, -2..1 (0: from the source's own pitch up) */
     uint8_t h_run, h_pass;                  /* HARM on a sample: its playhead runs (while a key sounds); it has come round the loop */
     int32_t h_pos;                          /* ... where, frames from the loop window's start */
     float h_frac;
@@ -171,10 +173,11 @@ struct smscr {
     float oenv[SM_OWIN];                    /* transient search scratch (GUI task only) */
     float mixl[256], mixr[256];             /* one track's output before its filter and sends */
     uint8_t cur, shed, fmono, flin;               /* the track the page shows; how much SAMPLR holds back because the block's time left is short (0..5, see samplr_run) */
-    float ld, pk;                           /* unused (the old load governor; the budget in samplr_run replaced it) */
+    float lg0;                              /* LIVE: the input gain at this block's start (lg: at its end) */
+    float lg, lpk;                          /* LIVE: the input gain in use (follows lgdb), the level after it (falls slowly), for the meter */
     uint32_t shed_t;
     double prev;                            /* the clock position of the previous block (for the grid lines) */
-    uint8_t syncb, _sx[3];                  /* unused (was BLOCK / EXACT: grid lines are always at their exact frame) */
+    uint8_t lgdb, _sx[3];                   /* LIVE: the input gain, 0..36 dB */
     uint32_t pr, pg, pb, pm;                /* cycles this report: voices (render), grains, reading + interpolating (inside both), the mix and the track strips */
     uint16_t shr, shg, shb, shm;            /* the last report of those, per mille of the audio block period */
     uint32_t pp, pd, pl, last_sdur;             /* cycles this report: the audio task before the looper stage (stock voices, effects, the synths), the looper's run without SAMPLR, SAMPLR's last call */
@@ -244,7 +247,13 @@ void samplr_select(int delta);              /* previous / next loaded pad sample
 void samplr_set_mode(int m);
 void samplr_toggle_gate(void);
 void samplr_set_slices(int n);
-void samplr_cycle(int what);                /* 0 quantize / snap / sync-free, 1 arp pattern, 2 latch, 3 height = pitch, 4 find transients, 5 grain contour, 6 spray type, 7 pitch pattern, 8 grain size scale, 9 dry loop level, 10 interpolation, 11 reverse, 12 slicer sequence mode, 13 loop window back to the whole sample, 15 MIDI in */
+void samplr_cycle(int what);                /* 0 quantize / snap / sync-free, 1 arp pattern, 2 latch, 3 height = pitch, 4 find transients, 5 grain contour, 6 spray type, 7 pitch pattern, 8 grain size scale, 9 dry loop level, 10 interpolation, 11 reverse, 12 slicer sequence mode, 13 loop window back to the whole sample, 15 MIDI in, 16 / 17 HARM's keyboard an octave down / up (0 is its zoom) */
+#define SM_KEY_OCTS(z) ((z) == 0 ? 1 : (z) == 1 ? 2 : 4)
+int samplr_key_at(const struct sm *s, int fx, int fy);     /* HARM: the key (semitones) at a place of the waveform area */
+void samplr_live_gain(int counts);          /* LIVE: the input gain, a dB per ~120 counts */
+void samplr_live_gain_db(int step);
+void samplr_save(uint8_t *q);               /* what the general file keeps: 8 bytes (the input gain, the tracks' MIDI channels) */
+void samplr_restore(const uint8_t *q);
 void samplr_midi(unsigned st, unsigned d1, unsigned d2);   /* a message from the MIDI in (audio task, lira_pad.c) */
 void samplr_set_env(int which, int step);   /* 0 attack, 1 release: step 0..96 (the ENV sheet's sliders) */
 void samplr_trans(int what);                /* transpose: +-1, +-12, 0 = back to 0 */

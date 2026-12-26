@@ -1,6 +1,6 @@
 {
  "name": "vctrvctr patcher",
- "version": "1.26",
+ "version": "1.29",
  "machines": {
   "looper": {
    "title": "BLOOP 45000",
@@ -27,8 +27,26 @@
   {
    "date": "2026-12-26",
    "component": "patcher",
-   "version": "1.26",
+   "version": "1.29",
    "text": "SMPLER's MIDI button says MIDI OFF, MIDI CH: ? or MIDI CH: ALL"
+  },
+  {
+   "date": "2026-12-25",
+   "component": "patcher",
+   "version": "1.28",
+   "text": "Coffee button only in step 4, not at the top"
+  },
+  {
+   "date": "2026-12-25",
+   "component": "patcher",
+   "version": "1.27",
+   "text": "Step 4: a short thank-you with the coffee button"
+  },
+  {
+   "date": "2026-12-25",
+   "component": "patcher",
+   "version": "1.26",
+   "text": "Page: compact machine cards, numbered steps, Buy me a coffee button, ELIRA-8 picture updated"
   },
   {
    "date": "2026-12-25",
@@ -325,5 +343,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "e2059783371f9c6d"
+ "code_hash": "f05896657de28405"
 }

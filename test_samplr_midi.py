@@ -291,14 +291,16 @@ e.call("samplr_live_freeze")
 # ---- LIVE's input gain
 play(8)
 e.call("samplr_cycle", 9)                                        # DRY 25: the input as HARM hears it
-quarter = level(play(24), F0)
+soft = lambda a: .1 * sine(a)
+play(4, soft)
+quarter = level(play(24, soft), F0)
 e.call("samplr_live_gain_db", 12)
-play(4)
-x = play(24)
+play(4, soft)
+x = play(24, soft)
 check("the input gain: +12 dB is four times as loud", abs(level(x, F0) / quarter - 10 ** (12 / 20)) < .1, level(x, F0) / quarter)
 e.call("samplr_live_gain_db", -12)
-play(4)
-x = play(1) + (e.call("samplr_live_gain_db", 6), play(2))[1]
+play(4, soft)
+x = play(1, soft) + (e.call("samplr_live_gain_db", 6), play(2, soft))[1]
 check("a change of the gain is a ramp, not a step", max(abs(x[i + 1] - x[i]) for i in range(len(x) - 1)) < 2.2 * 2 * math.pi * F0 / 48000 * quarter * 2, max(abs(x[i + 1] - x[i]) for i in range(len(x) - 1)))
 LG = lambda: bytes(e.uc.mem_read(0x24039000, 8))
 e.call("samplr_live_gain", 240)

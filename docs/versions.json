@@ -10,12 +10,12 @@
   "samplr": {
    "title": "SMPLER",
    "version": "1.6",
-   "code_hash": "0327b22ae2d1b087"
+   "code_hash": "4ca77de4e9f1dba0"
   },
   "drone": {
    "title": "ELIRA-8",
-   "version": "1.6",
-   "code_hash": "dcf011fcc34fac37"
+   "version": "1.7",
+   "code_hash": "5daf19513a29f484"
   },
   "trig": {
    "title": "Trigger2MIDI",
@@ -24,6 +24,12 @@
   }
  },
  "changes": [
+  {
+   "date": "2026-12-26",
+   "component": "drone",
+   "version": "1.7",
+   "text": "No change in the sound: its screen and file code takes less room"
+  },
   {
    "date": "2026-12-26",
    "component": "patcher",
@@ -355,5 +361,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "ff865c04dc8898d3"
+ "code_hash": "65f8b7afbfa704c8"
 }

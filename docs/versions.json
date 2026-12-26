@@ -1,6 +1,6 @@
 {
  "name": "vctrvctr patcher",
- "version": "1.25",
+ "version": "1.26",
  "machines": {
   "looper": {
    "title": "BLOOP 45000",
@@ -24,6 +24,12 @@
   }
  },
  "changes": [
+  {
+   "date": "2026-12-26",
+   "component": "patcher",
+   "version": "1.26",
+   "text": "SMPLER's MIDI button says MIDI OFF, MIDI CH: ? or MIDI CH: ALL"
+  },
   {
    "date": "2026-12-25",
    "component": "patcher",
@@ -319,5 +325,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "13175aa597f9008d"
+ "code_hash": "e2059783371f9c6d"
 }

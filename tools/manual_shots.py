@@ -64,6 +64,9 @@ for st in (0, 4, 7):
 draw(0); snap("samplr_harm")
 e.call("samplr_cycle", 2)
 e.call("samplr_set_mode", 0, count=50_000_000)
+for i, nm in enumerate(("q", "all")):                           # (the MIDI button's other labels: looked at, not in the manual)
+    e.call("samplr_cycle", 15); e.uc.mem_write(PAGE + 18, struct.pack("<H", 3)); draw(0); snap("midi_" + nm)
+e.call("samplr_cycle", 15)
 for sheet, name in ((1, "samplr_rec"), (2, "samplr_fx"), (3, "samplr_smpl")):
     e.uc.mem_write(PAGE + 18, struct.pack("<H", sheet)); draw(0); snap(name)
 '''

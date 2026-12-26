@@ -1679,13 +1679,19 @@ static void draw_samplr(void)
         text_c(31, r1 + (SM_BH - 8) / 2, 104, nm[0] ? nm : "-", s->id == SM_LIVE ? C_PINK : C_LIGHT, 1);      /* (LIVE in the raspberry of the selection) */
         sm_button(137, r1, 26, ">", 0);
         sm_button(165, r1, 38, iq_name[s->iq % 3], 0);
-        char mb[10], *mq = mb;                                    /* MIDI in: OFF, ? (waits for a note and takes its channel), the channel, ALL */
-        for (const char *z = s->mch == 0 ? "MIDI OFF" : s->mch == 17 ? "MIDI ALL" : s->mch == 18 ? "MIDI ?" : "MIDI "; *z;)
-            *mq++ = *z++;
-        if (s->mch >= 1 && s->mch <= 16)
-            mq = put_uint(mq, s->mch);
-        *mq = 0;
-        sm_button(205, r1, 52, mb, s->mch != 0);
+        if (!s->mch) {                                            /* MIDI in: OFF, or its channel on a second line: ? (waits for a note and takes its channel), 1..16, ALL */
+            sm_button(205, r1, 52, "MIDI OFF", 0);
+        } else {
+            char mb[10], *mq = mb;
+            for (const char *z = s->mch == 17 ? "CH: ALL" : s->mch == 18 ? "CH: ?" : "CH: "; *z;)
+                *mq++ = *z++;
+            if (s->mch <= 16)
+                mq = put_uint(mq, s->mch);
+            *mq = 0;
+            sm_button(205, r1, 52, "", 1);
+            text_c(205, r1 + 5, 52, "MIDI", C_WHITE, 1);
+            text_c(205, r1 + 15, 52, mb, C_WHITE, 1);
+        }
         if (s->id == SM_LIVE && s->mode != SM_HARM)               /* LIVE: stop taking the input (what is on the screen stays, and plays like a sample) */
             sm_button(259, r1, 50, samplr_live_frozen() > 0 ? "FROZEN" : "FREEZE", samplr_live_frozen() > 0);
     }

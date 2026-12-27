@@ -40,6 +40,7 @@ e = Emu(img.name, "out/cave.elf")
 os.unlink(img.name)
 u = e.uc
 u.mem_write(0x080F1E78, open("out/cave.bin", "rb").read())
+u.mem_write(0x100, struct.pack("<I", 0x42325041))      # bank 2 counts as paired (src/b2.h B2_VERDICT): without it the page says NO MCL IN THIS IMAGE
 u.mem_map(0x38800000, 0x1000)            # backup SRAM: the page's state
 u.mem_map(0x58020000, 0x10000)           # RCC / PWR (bkp_enable)
 

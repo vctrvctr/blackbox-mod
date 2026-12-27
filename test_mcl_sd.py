@@ -25,7 +25,7 @@ NAMES = "solo slice duck chord cond filter cpu od comp seqfix fx2 munchi looper 
 subprocess.run(["tools/mcl/build_blob.sh"], check=True, capture_output=True, env=dict(os.environ, M3TEST="", M4TEST="", M5TEST="", SDSPY="", COMPACT="", SDTEST="1"))
 subprocess.run(["python3", "patch.py"] + NAMES, check=True, capture_output=True)
 os.makedirs("out/mclsd-test", exist_ok=True)
-shutil.copy("out/" + "+".join(NAMES) + "/BLACKBOX.bin", "out/mclsd-test/BLACKBOX.bin")
+shutil.copy("out/" + "+".join(NAMES) + "/FULL.bin", "out/mclsd-test/BLACKBOX.bin")
 shutil.copy("out/mcl.elf", "out/mclsd-test/mcl.elf")
 fails = 0
 

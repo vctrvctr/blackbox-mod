@@ -20,7 +20,7 @@ def build(test, m4=False, m5=False):
     env = dict(os.environ, M3TEST="1" if test else "", M4TEST="1" if m4 else "", M5TEST="1" if m5 else "")
     subprocess.run(["tools/mcl/build_blob.sh"], check=True, env=env, capture_output=True)
     subprocess.run(["python3", "patch.py"] + NAMES, check=True, capture_output=True)
-    img = glob.glob("out/*+cave+mclblob/BLACKBOX.bin")[0]
+    img = glob.glob("out/*+cave+mclblob/FULL.bin")[0]
     d = "out/m3test" if test else ("out/m4test" if m4 else ("out/m5test" if m5 else "out/m3plain"))
     os.makedirs(d, exist_ok=True)
     shutil.copy(img, d + "/BLACKBOX.bin")

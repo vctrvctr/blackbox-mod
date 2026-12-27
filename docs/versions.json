@@ -1,6 +1,6 @@
 {
  "name": "vctrvctr patcher",
- "version": "1.30",
+ "version": "1.31",
  "machines": {
   "looper": {
    "title": "BLOOP 45000",
@@ -24,6 +24,12 @@
   }
  },
  "changes": [
+  {
+   "date": "2026-12-27",
+   "component": "patcher",
+   "version": "1.31",
+   "text": "MCL moved to 5.11+: steadier row changes with MDX X.20, old kits no longer stop with ERROR CODE 8, faster trig LEDs. It asks for MDX X.20E on the Machinedrum"
+  },
   {
    "date": "2026-12-26",
    "component": "drone",
@@ -361,5 +367,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "65f8b7afbfa704c8"
+ "code_hash": "6596c620875d072e"
 }

@@ -20,7 +20,7 @@ env = dict(os.environ, SDSPY="1", COMPACT="1", M3TEST="", M4TEST="", M5TEST="")
 subprocess.run(["tools/mcl/build_blob.sh"], check=True, env=env, capture_output=True)
 subprocess.run(["python3", "patch.py"] + NAMES, check=True, capture_output=True)
 os.makedirs("out/mclspy-test", exist_ok=True)
-shutil.copy("out/" + "+".join(NAMES) + "/BLACKBOX.bin", "out/mclspy-test/BLACKBOX.bin")
+shutil.copy("out/" + "+".join(NAMES) + "/FULL.bin", "out/mclspy-test/BLACKBOX.bin")
 shutil.copy("out/mcl.elf", "out/mclspy-test/mcl.elf")
 fails = 0
 

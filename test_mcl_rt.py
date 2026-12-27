@@ -14,7 +14,7 @@ from unicorn.arm_const import UC_ARM_REG_R0
 
 from emu import Emu
 
-IMG = glob.glob("out/*+cave+mclblob/BLACKBOX.bin")[0]
+IMG = glob.glob("out/*+cave+mclblob/FULL.bin")[0]
 BASE, BLOB, RAM, RAM_END = 0x08040000, 0x08120000, 0xC3F80000, 0xC4000000
 BKP = 0x38800920
 bsym = {l.split()[2]: int(l.split()[0], 16) for l in subprocess.run(["arm-none-eabi-nm", "out/mcl.elf"], capture_output=True, text=True, check=True).stdout.splitlines()}

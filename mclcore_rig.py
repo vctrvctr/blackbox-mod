@@ -36,7 +36,7 @@ def build_image(extra_env=None, out="out/mclcore-test"):
     subprocess.run(["sh", "tools/mcl/build_mcl.sh"], check=True, capture_output=True, env=env)
     subprocess.run(["python3", "patch.py"] + NAMES, check=True, capture_output=True)
     os.makedirs(out, exist_ok=True)
-    shutil.copy("out/" + "+".join(NAMES) + "/BLACKBOX.bin", out + "/BLACKBOX.bin")
+    shutil.copy("out/" + "+".join(NAMES) + "/FULL.bin", out + "/BLACKBOX.bin")
     shutil.copy("out/mcl.elf", out + "/mcl.elf")
     return out
 

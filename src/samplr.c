@@ -36,6 +36,8 @@ static inline int is_live(const struct sm *s)
 static inline int grid(struct sm *s, float beats, int n);
 static void unlatch(struct sm *s, int mode);
 static void midi_off(struct sm *s, int note);
+static void midi_drop(struct sm *s, int f);
+static void midi_rec(struct sm *s, struct smvoice *v, int note, int vel);
 static void harm_key(struct sm *s, int id, int own, int kind, int st, float gain);
 static void seq_stop(struct sm *s);
 static char *num(char *p, unsigned v);
@@ -379,6 +381,8 @@ static void silence(struct sm *s)
         s->v[f].rel = 1;
         s->v[f].g_on = 0;
         s->v[f].a_sp = -1;
+        midi_rec(s, &s->v[f], 0, 0);
+        s->v[f].mnote = s->v[f].mlat = 0;
     }
     for (int i = 0; i < SM_SPOTS; i++)
         s->spot[i].used = 0;
@@ -628,6 +632,9 @@ static void find_transients(struct sm *s)
 /* Latch off for one mode: whatever was only held by that mode's latch is let go. */
 static void unlatch(struct sm *s, int mode)
 {
+    for (int f = SM_LTBASE; f < SM_LTBASE + SM_MV && mode == s->mode; f++)
+        if (s->v[f].mlat)                                         /* (MIDI notes whose key is up) */
+            midi_drop(s, f);
     if (mode == SM_ARP) {
         for (int i = 0; i < SM_SPOTS; i++)
             if (s->spot[i].owner == 0xff)
@@ -663,6 +670,8 @@ void samplr_trans(int what)
     s->trans = (int8_t)(v < -48 ? -48 : v > 48 ? 48 : v);
 }
 
+#pragma GCC push_options
+#pragma GCC optimize("Os,no-tree-loop-distribute-patterns")      /* (buttons, fingers, MIDI notes, takes: size over speed) */
 void samplr_cycle(int what)
 {
     struct sm *s = samplr();
@@ -1488,48 +1497,72 @@ static void touch_m(struct sm *s, int mode, int own, int lat, int kind, int id, 
 }
 
 /* ---- MIDI in: a note plays the track whose channel it came on, page open or not, as a finger would: SLICE a slice from C2 up; TAPE, ARP and GRAIN the place last touched, LOOP
- * its window, HARM the input or the sample, at the note's pitch (C3 = as it is). The velocity is the level. LATCH and the slicer's SEQ do not count, gestures do not record it. */
-static void midi_off(struct sm *s, int note)                      /* note -1: all of them */
+ * its window, HARM the input or the sample, at the note's pitch (C3 = as it is). The velocity is the level. With LATCH a note goes on when its key is up, until it is played again
+ * (not in SLICE, where LATCH is SEQ's). A take records the notes, as presses of the layer's fingers. The slicer's SEQ does not count. */
+
+/* The take being recorded, if any, gets the note's press (vel > 0: a finger of the layer that nobody uses is found for it, from the last one down) or its end (vel 0). */
+static void midi_rec(struct sm *s, struct smvoice *v, int note, int vel)
+{
+    struct smgest *G = s->gest;
+    int L = s->g_rec, k = v->mrec;
+    if (!vel && !k)
+        return;
+    v->mrec = 0;
+    if (!G || L < 0 || !s->g_run || G->n[L] >= SM_EVENTS)
+        return;
+    if (vel) {
+        int used = 0;
+        for (int f = 0; f < SM_LFING; f++)
+            used |= (s->v[f].held ? 1 << f : 0) | (s->v[SM_LTBASE + f].mrec ? 1 << (s->v[SM_LTBASE + f].mrec - 1) : 0);
+        for (k = SM_LFING; k && (used >> (k - 1)) & 1; k--)
+            ;
+        if (!k)
+            return;
+        v->mrec = (uint8_t)k;
+    }
+    struct smev *e = &G->ev[L][G->n[L]++];
+    e->t = (uint16_t)((s->g_pos < 0 ? 0 : s->g_pos) >> 6);
+    e->m = (uint16_t)(vel ? (note + 1) | vel << 8 : 0);
+    e->w = (vel ? 0u : 2u) | (uint32_t)(k - 1) << 2 | EVMODE(s->mode) | (uint32_t)(s->mx & 1023) << 6 | (uint32_t)(s->my & 1023) << 16;
+    s->g_lmode[L] = s->mode;
+}
+
+static void midi_drop(struct sm *s, int f)
+{
+    midi_rec(s, &s->v[f], 0, 0);
+    s->v[f].mnote = s->v[f].mlat = 0;
+    release_finger(s, s->mode, f, 0, 0);
+}
+
+static inline int midi_lat(const struct sm *s)
+{
+    return s->mode != SM_SLICER && lat_of(s, s->mode);
+}
+
+static void midi_off(struct sm *s, int note)                      /* the key is up (LATCH keeps the note); note -1: all of them stop */
 {
     for (int f = SM_LTBASE; f < SM_LTBASE + SM_MV; f++) {
         struct smvoice *v = &s->v[f];
         if (!v->mnote || (note >= 0 && v->mnote != note + 1))
             continue;
-        v->mnote = 0;
-        release_finger(s, s->mode, f, 0, 0);
+        if (note >= 0 && midi_lat(s))
+            v->mlat = 1;
+        else
+            midi_drop(s, f);
     }
 }
 
-static void midi_on(struct sm *s, int note, int vel)
+/* Voice f plays the note: from a key, or from a take. */
+static void midi_play(struct sm *s, int mode, int f, int note, int vel, int px, int py)
 {
-    if (s->id < 0 || s->len <= 0)
-        return;
-    int mode = s->mode, sl = note - SM_MIDI_S;
-    if (mode == SM_SLICER && (sl < 0 || sl >= s->nslice))
-        return;
-    midi_off(s, note);
-    int f = -1;
-    for (int pass = 0; pass < 2 && f < 0; pass++)                 /* a silent voice, then one that rings out, then the one held longest */
-        for (int i = 0; i < SM_MV && f < 0; i++) {
-            int k = SM_LTBASE + (s->mrr + i) % SM_MV;
-            struct smvoice *c = &s->v[k];
-            if (!c->mnote && (pass || (!c->on && c->env <= 0.f && c->g_env <= 0.f)))
-                f = k;
-        }
-    if (f < 0) {
-        f = SM_LTBASE + s->mrr % SM_MV;
-        s->v[f].mnote = 0;
-        release_finger(s, mode, f, 0, 0);
-    }
-    s->mrr = (uint8_t)((f - SM_LTBASE + 1) % SM_MV);
     struct smvoice *v = &s->v[f];
+    int sl = note - SM_MIDI_S, st = note - SM_MIDI_C;
+    if (s->id < 0 || s->len <= 0 || (mode == SM_SLICER && (sl < 0 || sl >= s->nslice)))
+        return;
     s->drag[f] = -1;
-    v->owner = SM_MOWN;
-    v->mnote = (uint8_t)(note + 1);
     v->rel = 0;
-    int st = note - SM_MIDI_C;
     float g = (float)vel * (1.f / 127.f), rate = rsign(s) * pitch_ratio(st + s->trans);
-    int32_t pos = (s->len >> 10) * s->mx;
+    int32_t pos = (s->len >> 10) * px;
     if (mode == SM_HARM) {
         harm_key(s, f, 0xff, 0, st < -24 ? -24 : st > 24 ? 24 : st, g);
     } else if (mode == SM_SLICER) {
@@ -1545,14 +1578,14 @@ static void midi_on(struct sm *s, int note, int vel)
         fire(v, mode, s->rev ? s->lp_b - 1 : s->lp_a, s->lp_a, s->lp_b, rate, g, 1, 1, qbeats[s->qi & 3], 0.f);
     } else if (mode == SM_ARP) {
         v->held = 1;
-        spot_set(s, mode, v, f, s->mx, 512, 1);
+        spot_set(s, mode, v, f, px, 512, 1);
         s->spot[v->a_sp].st = (int8_t)st;
         s->spot[v->a_sp].vol = (uint8_t)(g * 255.f);
     } else {
         v->g_harm = 0;
         v->g_st = (int8_t)st;
         v->g_centre = pos;
-        v->g_size = 960 + s->my * 18;
+        v->g_size = 960 + py * 18;
         v->gain = g;
         v->g_seq = 0;
         v->g_acc = 1.f;
@@ -1560,6 +1593,38 @@ static void midi_on(struct sm *s, int note, int vel)
         v->held = 1;
         v->g_on = 1;
     }
+}
+
+static void midi_on(struct sm *s, int note, int vel)
+{
+    int sl = note - SM_MIDI_S;
+    if (s->id < 0 || s->len <= 0 || (s->mode == SM_SLICER && (sl < 0 || sl >= s->nslice)))
+        return;
+    for (int f = SM_LTBASE; f < SM_LTBASE + SM_MV; f++)
+        if (s->v[f].mnote == note + 1) {
+            int lat = s->v[f].mlat;
+            midi_drop(s, f);
+            if (lat)                                              /* LATCH: the second press takes the note away */
+                return;
+        }
+    int f = -1, old = -1;
+    for (int pass = 0; pass < 4 && f < 0; pass++)                 /* a silent voice, one that rings out, a latched one, any; of those the one pressed longest ago */
+        for (int k = SM_LTBASE; k < SM_LTBASE + SM_MV; k++) {
+            struct smvoice *c = &s->v[k];
+            int age = (uint8_t)(s->mrr - c->mage);
+            if (age > old && (pass == 3 || (pass == 2 ? c->mlat : !c->mnote && (pass || (!c->on && c->env <= 0.f && c->g_env <= 0.f))))) {
+                f = k;
+                old = age;
+            }
+        }
+    if (s->v[f].mnote)
+        midi_drop(s, f);
+    s->v[f].mage = ++s->mrr;
+    s->v[f].owner = SM_MOWN;
+    s->v[f].mnote = (uint8_t)(note + 1);
+    midi_play(s, s->mode, f, note, vel, s->mx, s->my);
+    s->v[f].gain_m = (uint8_t)vel;
+    midi_rec(s, &s->v[f], note, vel);
 }
 
 extern const volatile uint8_t bb_hide[4];                         /* src/b2.c: [1] SMPLER is left out */
@@ -1621,6 +1686,7 @@ void samplr_touch(int kind, int id, int fx, int fy)
     }
     struct smev *e = &G->ev[L][G->n[L]++];
     e->t = (uint16_t)(pos >> 6);
+    e->m = 0;
     e->w = (uint32_t)kind | (uint32_t)id << 2 | EVMODE(s->mode) | (uint32_t)fx << 6 | (uint32_t)fy << 16 | (uint32_t)lat << 26;
     s->g_lmode[L] = s->mode;
 }
@@ -1635,11 +1701,17 @@ static void gest_capture_held(struct sm *s, int L)
             continue;
         struct smev *e = &G->ev[L][G->n[L]++];
         e->t = 0;
+        e->m = 0;
         e->w = 0u | (uint32_t)f << 2 | EVMODE(s->mode) | (uint32_t)(s->lfx[f] & 1023) << 6 | (uint32_t)(s->lfy[f] & 1023) << 16 |
                (uint32_t)lat_of(s, s->mode) << 26;
         s->g_lastmv[f] = 0;
     }
     s->g_lmode[L] = s->mode;
+    for (int f = SM_LTBASE; f < SM_LTBASE + SM_MV; f++) {         /* (MIDI notes too) */
+        s->v[f].mrec = 0;
+        if (s->v[f].mnote)
+            midi_rec(s, &s->v[f], s->v[f].mnote - 1, s->v[f].gain_m);
+    }
     gest_capture_latched(s, L);
 }
 
@@ -1664,6 +1736,7 @@ static void rec_param(struct sm *s, int pid)
         return;
     struct smev *e = &G->ev[L][G->n[L]++];
     e->t = (uint16_t)(pos >> 6);
+    e->m = 0;
     e->w = 3u | EVMODE(s->mode) | (uint32_t)pid << 6 | val << 16;
 }
 
@@ -1677,6 +1750,7 @@ static void gest_capture_latched(struct sm *s, int L)
         if ((lv->on || lv->rep > 0.f) && lv->owner == 0 && lv->vmode == SM_SLICER && lv->slice < s->nslice && G->n[L] < SM_EVENTS) {
             struct smev *e = &G->ev[L][G->n[L]++];
             e->t = 0;
+            e->m = 0;
             e->w = (uint32_t)SM_SLICER << 4 | (uint32_t)pos_fx(s, (s->cut[lv->slice] + s->cut[lv->slice + 1]) / 2) << 6 | 100u << 16 | 1u << 26;
             lv->owner = 0xfe;
         }
@@ -1687,6 +1761,7 @@ static void gest_capture_latched(struct sm *s, int L)
             fy = fy < 0 ? 0 : fy > 1023 ? 1023 : fy;
             struct smev *e = &G->ev[L][G->n[L]++];
             e->t = 0;
+            e->m = 0;
             e->w = (uint32_t)SM_ARP << 4 | (uint32_t)pos_fx(s, s->spot[i].pos) << 6 | (uint32_t)fy << 16 | 1u << 26;
             s->spot[i].owner = 0xfe;
         }
@@ -1697,6 +1772,7 @@ static void gest_capture_latched(struct sm *s, int L)
             fy = fy < 0 ? 0 : fy > 1023 ? 1023 : fy;
             struct smev *e = &G->ev[L][G->n[L]++];
             e->t = 0;
+            e->m = 0;
             if (v->g_harm)
                 e->w = EVMODE(SM_HARM) | (uint32_t)KEY_FX(v->g_st) << 6 | (uint32_t)((1.2f - v->gain) * 1023.f) << 16 | 1u << 26 | (uint32_t)f << 2;
             else
@@ -1732,6 +1808,12 @@ static void gest_uncapture(struct sm *s, int drop)
                 s->v[f].g_on = 0;
             s->v[f].owner = 0;
         }
+    for (int f = SM_LTBASE; f < SM_LTBASE + SM_MV; f++) {         /* (a latched MIDI note goes: the take plays it now) */
+        int k = s->v[f].mrec;
+        s->v[f].mrec = 0;
+        if (k && drop && s->v[f].mlat)
+            midi_drop(s, f);
+    }
 }
 
 /* What a layer's replayed LATCH keeps: its latched slice loops, spots, clouds and tape hold. */
@@ -1893,6 +1975,10 @@ static void gest_dispatch(struct sm *s, int L, const struct smev *e)
     else if (kind == 2)
         s->g_ldown[L] &= (uint8_t)~bit;
     s->g_lmode[L] = (uint8_t)mode;
+    if (e->m && kind == 0) {
+        midi_play(s, mode, SM_LBASE + L * SM_LFING + f, (e->m & 255) - 1, e->m >> 8, fx, fy);
+        return;
+    }
     touch_m(s, mode, L + 1, (e->w >> 26) & 1, kind, SM_LBASE + L * SM_LFING + f, fx, fy);
 }
 
@@ -1961,6 +2047,8 @@ static void gest_run(struct sm *s, int n)
         s->g_pos = pos + n;
     }
 }
+
+#pragma GCC pop_options
 
 /* ---- audio */
 
@@ -3172,11 +3260,12 @@ static void __attribute__((noinline, optimize("O2"))) harm(struct sm *s, struct 
 static void __attribute__((noinline)) harm_step(struct sm *s, float *bl, float *br, int n)
 {
     struct hsrc h;
-    if (!s->h_run || (is_live(s) && !s->sc->lfrz) || !harm_src(s, &h, n))
+    int live = is_live(s);
+    if (!s->h_run || (live && !s->sc->lfrz) || !harm_src(s, &h, n))
         return;
     static const float lv[4] = {0.f, .25f, .5f, 1.f};
     float g = lv[s->h_dry & 3] * s->vol * .9f;
-    for (int i = 0; i < n && s->h_dry && s->mode == SM_HARM;) {
+    for (int i = 0; i < n && s->h_dry && s->mode == SM_HARM && !live;) {      /* (LIVE's DRY is the input, frozen or not: run_voices) */
         float x = h.hf + (float)i * h.ratio, fr = x - (float)fl(x);
         int32_t ip = h.head + fl(x);
         int m = n - i;
@@ -3319,7 +3408,7 @@ static void dry_run(struct sm *s, float *bl, float *br, int n)
     int want = 0;
     for (int f = 0; f < SM_NV; f++)
         want |= s->v[f].g_on;
-    float target = want && s->g_dry && s->g_drift && !is_live(s) ? 1.f : 0.f;     /* the dry follows the scan: with D off nothing moves, nothing runs */
+    float target = want && s->g_dry && s->g_drift && (!is_live(s) || s->sc->lfrz) ? 1.f : 0.f;     /* (LIVE has a dry once it is frozen; before, it is the input itself); the dry follows the scan: with D off nothing moves, nothing runs */
     if (target == 0.f && s->dry_env <= 0.f)
         return;
     if (want && s->dry_env <= 0.f)                                /* the dry starts where the cloud is */
@@ -3331,10 +3420,11 @@ static void dry_run(struct sm *s, float *bl, float *br, int n)
             }
     float dr = (float)s->g_drift * .25f;                          /* and runs as fast as the cloud's scan: D+4 normal speed, D+8 twice, D-n backwards */
     float r = s->ratio * pitch_ratio(s->trans) * rsign(s) * dr;
-    if (!sample_block(s, s->dry_pos, s->dry_frac, r, n))
+    int ok = sample_block(s, s->dry_pos + (is_live(s) ? s->sc->lrem : 0), s->dry_frac, r, n);
+    if (!ok && !is_live(s))
         return;
     static const float lvl[4] = {0.f, .25f, .5f, 1.f};
-    float g = lvl[s->g_dry & 3] * s->vol * .9f, env = s->dry_env;
+    float g = ok ? lvl[s->g_dry & 3] * s->vol * .9f : 0.f, env = s->dry_env;
     for (int i = 0; i < n; i++) {
         env += target > env ? 1.f / 960.f : -1.f / 960.f;
         env = env < 0.f ? 0.f : env > 1.f ? 1.f : env;
@@ -3365,7 +3455,7 @@ static int run_voices(struct sm *s, float *bl, float *br, int n)
         struct smvoice *v = &s->v[f];
         any |= v->on | (v->env > 0.f) | (v->seen != v->cmd) | v->g_on | (v->rep > 0.f) | (v->g_env > 0.f) | v->gcnt;
     }
-    int dry = s->mode == SM_HARM && s->h_dry && is_live(s) && !s->sc->lfrz;   /* HARM: the input itself under the voices */
+    int dry = s->mode == SM_HARM && s->h_dry && is_live(s);   /* HARM: the input itself under the voices (FREEZE keeps what the keys play, the input goes on) */
     any |= (s->dry_env > 0.f) | s->sq_on | dry;
     if (!any) {
         s->n_voices = s->n_grains = 0;

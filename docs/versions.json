@@ -1,6 +1,6 @@
 {
  "name": "vctrvctr patcher",
- "version": "1.31",
+ "version": "1.32",
  "machines": {
   "looper": {
    "title": "BLOOP 45000",
@@ -9,8 +9,8 @@
   },
   "samplr": {
    "title": "SMPLER",
-   "version": "1.6",
-   "code_hash": "4ca77de4e9f1dba0"
+   "version": "1.7",
+   "code_hash": "47434f40c6341a99"
   },
   "drone": {
    "title": "ELIRA-8",
@@ -24,6 +24,18 @@
   }
  },
  "changes": [
+  {
+   "date": "2026-12-29",
+   "component": "patcher",
+   "version": "1.32",
+   "text": "SMPLER: LATCH and REC for MIDI notes, DRY with FREEZE"
+  },
+  {
+   "date": "2026-12-29",
+   "component": "samplr",
+   "version": "1.7",
+   "text": "MIDI notes work with LATCH and are recorded by REC. DRY works with FREEZE: in HARM it goes on giving the input, in GRAIN it plays the frozen sound"
+  },
   {
    "date": "2026-12-27",
    "component": "patcher",
@@ -367,5 +379,5 @@
    "text": "Drum triggers to MIDI."
   }
  ],
- "code_hash": "6596c620875d072e"
+ "code_hash": "e665246c9d5e0dff"
 }

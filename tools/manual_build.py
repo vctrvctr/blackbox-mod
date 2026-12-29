@@ -123,7 +123,7 @@ SAMPLR_GRAIN = sm_strip("Finger left-right = where in the sample the cloud sits 
     it("RND / WARP", "How SPRAY scatters: RND picks a random place for every grain, WARP walks smoothly (and moves the stereo place too).", SLOT(3)),
     it("Pitch pattern", "A fixed pitch walk over the notes of a chord or scale: OFF, MAJ7, MIN7, PENT, 5THS. Tap to cycle.", SLOT(4)),
     it("SIZE", "Scales the grain size the finger height gives: SIZE 1 (as it says), 1/4 or 1/16 (down to 2 ms).", SLOT(5)),
-    it("DRY", "Lets the unprocessed sample play along with the grains, following the drift (DRIFT must not be 0): OFF, 25, 50 or 100 %.", SLOT(6, 74)),
+    it("DRY", "Lets the unprocessed sample play along with the grains, following the drift (DRIFT must not be 0): OFF, 25, 50 or 100 %. With LIVE it works while FREEZE is on.", SLOT(6, 74)),
 ]
 SAMPLR_LOOP = sm_strip("The sample plays as a loop between two markers. Grab a marker in the strip along the top and drag it, or put a second finger on the waveform to set the two ends; touching plays the window, height sets the volume (or the pitch, with YP).",
                        "The four knobs: ATK attack (top-left), REL release (top-right), VOL volume (bottom-right). Bottom-left is not used in this mode.") + [
@@ -136,7 +136,7 @@ SAMPLR_HARM = sm_strip("A harmonizer for the live input or a sample (pick LIVE o
                        "ATK attack (top-left) and REL release (top-right) of the voices; the bottom-right knob is the volume.") + [
     it("OCT", "Zoom: 1, 2 or 4 octaves on the screen. Tap to change.", SLOT(0)),
     it("< OCT and OCT >", "Move the keyboard an octave down or up, from two octaves below the original pitch to two above. (With 4 octaves everything is on the screen.)", SLOT(5), SLOT(6)),
-    it("DRY", "Adds the original sound: OFF, 25, 50 or 100 %. With LIVE, leave it off if you already hear the input.", SLOT(1)),
+    it("DRY", "Adds the original sound: OFF, 25, 50 or 100 %. With LIVE it is the input, also while FREEZE is on: play the frozen sound and sing over it. Leave it off if you already hear the input.", SLOT(1)),
     LATCH(2, "Tap keys one by one to build a chord of up to four; tap a key again to take it away."),
     it("Window", "How much sound is overlapped to shift it: 100 MS is the smoothest, for voices and chords; 50 and 25 MS are tighter (drums) and rougher.", SLOT(3)),
 ]
@@ -160,7 +160,7 @@ SAMPLR_SMPL = [
     it("Sample picker", "< and > choose the previous or next sample; the name in the middle is the current one. The last entry, LIVE (in raspberry), is the audio input as a sample: the last 9 seconds, scrolling by on the waveform, and every mode plays it. A finger that stays still hears the input go by; a recorded gesture plays over new sound each time round. The input is only recorded while a track has LIVE selected. With LIVE chosen a FREEZE button appears at the right of this row: it stops taking the input, so what is on the screen stays and plays like any sample (tap again to go on).", (12, 390, 316, 56)),
     it("LIVE input level", "With LIVE picked: drag sideways on its name, or turn the bottom-left knob, to make the input louder, up to +36 DB. The bar under the name is the level: green is good, red is too loud (it clips). In TAPE, LOOP and HARM the bottom-left knob does it on the PLAY sheet too. SAVE keeps it, for every project.", (62, 390, 208, 56)),
     it("HIGHQ", "The interpolation quality used when the sample is played at another pitch.", (334, 390, 78, 56)),
-    it("MIDI", "Play this track with MIDI notes. MIDI OFF: ignores MIDI. Tap once for MIDI CH: ? - it waits for a note and takes that note's channel (then it shows CH: 4, say). Tap again for MIDI CH: ALL - notes from any channel. Tap again for OFF. Every track has its own channel and plays with the page closed too. SLICE: C2 is the first slice, and up from there. The other modes: C3 is the original pitch; TAPE, ARP and GRAIN start where you last touched the waveform. Velocity is the volume. Not saved yet, and gestures do not record it.", (414, 390, 106, 56)),
+    it("MIDI", "Play this track with MIDI notes. MIDI OFF: ignores MIDI. Tap once for MIDI CH: ? - it waits for a note and takes that note's channel (then it shows CH: 4, say). Tap again for MIDI CH: ALL - notes from any channel. Tap again for OFF. Every track has its own channel and plays with the page closed too. SLICE: C2 is the first slice, and up from there. The other modes: C3 is the original pitch; TAPE, ARP and GRAIN start where you last touched the waveform. Velocity is the volume. With LATCH on, a note goes on after you let go, up to four of them; play it again to stop it (not in SLICE). REC records the notes too. SAVE keeps the channels.", (414, 390, 106, 56)),
 ]
 
 D_TOP = it("Top bar", "Six switches. BTN: the eight hardware buttons work as the voice plates (off: they are the normal Blackbox buttons again). REC: the gesture recorder. STEP/FREE: an encoder click moves a note at a time, or in fine steps. X:IN / X:MIX / X:ALL: what the synth's external input listens to: the audio input, the Blackbox's own mix (without this synth), or both. TRI/SINE: the oscillator wave. LATCH/HOLD: a plate toggles, or only sounds while held.", (214, 34, 410, 26))

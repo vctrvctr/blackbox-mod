@@ -60,10 +60,13 @@ struct smvoice {
     int32_t wait, c_wait;                         /* frames into the block where the note starts */
     /* arpeggiator: the spot this finger holds (-1 none) */
     int8_t a_sp;
-    uint8_t _a[3];
+    uint8_t gain_m;                         /* the MIDI note's velocity (a take that starts later records it) */
+    uint8_t mage;                           /* when it was pressed (sm.mrr then) */
+    uint8_t _a;
     /* granular cloud */
     uint8_t g_on;
-    uint8_t gcnt, _g[2];                    /* grains sounding (kept by grain_spawn and grains(): nothing scans for them) */
+    uint8_t gcnt;                           /* grains sounding (kept by grain_spawn and grains(): nothing scans for them) */
+    uint8_t mlat, mrec;                     /* a MIDI note: LATCH keeps it (its key is up; held stays 1), the finger of the layer being recorded that stands for it + 1 (0 none) */
     int32_t g_centre, g_size;
     float g_acc, g_warp, g_warp2, g_env;     /* g_warp: smooth random walk of the scan / pan (WARP spray); g_env: the cloud's own attack / release (it keeps spawning while it fades) */
     uint8_t g_seq;                          /* step of the pitch pattern */
@@ -75,7 +78,7 @@ struct smvoice {
 
 /* Gesture recorder: touch events of one layer, time in 64-frame units from the loop start. w = kind (2 bits) | finger (2) | mode (2) | fx (10) | fy (10) | latch (1). */
 struct smev {
-    uint16_t t, _p;
+    uint16_t t, m;                          /* m: a MIDI note's press: note + 1 | velocity << 8 (fx, fy: where it plays); 0 a finger */
     uint32_t w;
 };
 
@@ -142,7 +145,7 @@ struct sm {
     int8_t trans;                           /* transpose, semitones -48..48 */
     uint8_t ypit;                           /* bit per mode: finger height = pitch */
     uint8_t mch;                            /* MIDI in: 0 off, 1..16 the channel, 17 any, 18 waiting for a note (its channel is taken) */
-    uint8_t mrr;                            /* the MIDI voice that is taken next when all are held */
+    uint8_t mrr;                            /* counts the MIDI notes: the voice pressed longest ago is taken first */
     uint8_t h_win, h_dry;                   /* HARM: the window (0 100 ms, 1 50, 2 25), the source itself (0 off, 1 25 %, 2 50, 3 100) */
     uint8_t h_zoom;                         /* the keyboard on the screen: 0 one octave, 1 two, 2 four */
     int8_t h_oct;                           /* ... its lowest octave, -2..1 (0: from the source's own pitch up) */
